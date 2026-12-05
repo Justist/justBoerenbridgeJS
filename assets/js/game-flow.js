@@ -26,7 +26,7 @@ function updatePlayers(index, value) {
 
       const conditionValidDealer = checkDealerValidity(currentDealer);
       const conditionEnoughPlayers =
-         findFirstHiddenNameField() >= settings.getValue("minPlayers");
+               findFirstHiddenNameField() >= settings.getValue("minPlayers");
       const conditionNoDoublePlayers = checkNoDuplicatePlayers();
 
       return result &&

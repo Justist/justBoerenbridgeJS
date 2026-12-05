@@ -105,7 +105,10 @@ function removeLocal(itemName) {
 function captureSettingsValues() {
    const values = {};
    for (const key in settings) {
-      if (settings.hasOwnProperty(key) && settings[key] && Object.prototype.hasOwnProperty.call(settings[key], "value")) {
+      if (settings.hasOwnProperty(key) && settings[key] && Object.prototype.hasOwnProperty.call(
+         settings[key],
+         "value"))
+      {
          values[key] = settings[key].value;
       }
    }
@@ -128,10 +131,10 @@ function applySettingsValues(values) {
 
 function captureGameState(phase) {
    return {
-      version : GameStateStorage.version,
+      version  : GameStateStorage.version,
       phase,
       settings : captureSettingsValues(),
-      state : {
+      state    : {
          bids               : GameState.bids,
          currentBids        : GameState.currentBids,
          currentDealerIndex : GameState.currentDealerIndex,

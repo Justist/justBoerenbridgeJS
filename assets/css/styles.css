@@ -4,9 +4,9 @@
  */
 
 .offscreen {
-   position: absolute !important;
-   top: -9999px !important;
-   left: -9999px !important;
+   position : absolute !important;
+   top      : -9999px !important;
+   left     : -9999px !important;
 }
 
 /* ========================================
@@ -14,25 +14,25 @@
    ======================================== */
 
 .highlighted {
-   color: var(--color-btn-primary-text);
-   background: var(--color-primary);
-   border-radius: var(--radius-sm);
-   transition: background var(--duration-fast) var(--ease-standard);
+   transition    : background var(--duration-fast) var(--ease-standard);
+   color         : var(--color-btn-primary-text);
+   border-radius : var(--radius-sm);
+   background    : var(--color-primary);
 }
 
 .highlighted:hover {
-   background: var(--color-primary-hover);
+   background : var(--color-primary-hover);
 }
 
 .unhighlighted {
-   color: var(--color-text);
-   background: var(--color-surface);
-   border-radius: var(--radius-sm);
-   transition: background var(--duration-fast) var(--ease-standard);
+   transition    : background var(--duration-fast) var(--ease-standard);
+   color         : var(--color-text);
+   border-radius : var(--radius-sm);
+   background    : var(--color-surface);
 }
 
 .unhighlighted:hover {
-   background: var(--color-secondary);
+   background : var(--color-secondary);
 }
 
 /* ========================================
@@ -40,54 +40,54 @@
    ======================================== */
 
 .nameForm {
-   width: 100%;
-   padding: var(--space-32);
-   text-align: center;
-   background: var(--color-surface);
-   border-radius: var(--radius-lg);
-   box-shadow: var(--shadow-sm);
+   width         : 100%;
+   padding       : var(--space-32);
+   text-align    : center;
+   border-radius : var(--radius-lg);
+   background    : var(--color-surface);
+   box-shadow    : var(--shadow-sm);
 }
 
 .nameTableDiv {
-   width: 95%;
-   margin: 0 auto;
+   width  : 95%;
+   margin : 0 auto;
 }
 
 .nameTable {
-   text-align: center;
-   width: 100%;
-   border-collapse: collapse;
+   width           : 100%;
+   border-collapse : collapse;
+   text-align      : center;
 }
 
 .nameTableFirstCell {
-   width: 50px;
-   vertical-align: middle;
-   padding: var(--space-8);
+   width          : 50px;
+   padding        : var(--space-8);
+   vertical-align : middle;
 }
 
 .nameInput {
-   width: 300px;
-   max-width: 100%;
-   padding: var(--space-8) var(--space-12);
-   font-size: var(--font-size-base);
-   font-family: var(--font-family-base), sans-serif;
-   line-height: 1.5;
-   color: var(--color-text);
-   background-color: var(--color-surface);
-   border: 1px solid var(--color-border);
-   border-radius: var(--radius-base);
-   transition: border-color var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
+   font-family      : var(--font-family-base), sans-serif;
+   font-size        : var(--font-size-base);
+   line-height      : 1.5;
+   width            : 300px;
+   max-width        : 100%;
+   padding          : var(--space-8) var(--space-12);
+   transition       : border-color var(--duration-fast) var(--ease-standard),
+   box-shadow var(--duration-fast) var(--ease-standard);
+   color            : var(--color-text);
+   border           : 1px solid var(--color-border);
+   border-radius    : var(--radius-base);
+   background-color : var(--color-surface);
 }
 
 .nameInput:focus {
-   border-color: var(--color-primary);
-   outline: var(--focus-outline);
-   outline-offset: 0;
+   border-color   : var(--color-primary);
+   outline        : var(--focus-outline);
+   outline-offset : 0;
 }
 
 .nameInput::placeholder {
-   color: var(--color-text-secondary);
+   color : var(--color-text-secondary);
 }
 
 /* ========================================
@@ -95,15 +95,15 @@
    ======================================== */
 
 .alignCenter {
-   text-align: center;
+   text-align : center;
 }
 
 .alignLeft {
-   text-align: left;
+   text-align : left;
 }
 
 .vertCenter {
-   vertical-align: middle;
+   vertical-align : middle;
 }
 
 /* ========================================
@@ -111,83 +111,83 @@
    ======================================== */
 
 .bidName {
-   width: 30%;
-   text-align: center;
-   vertical-align: middle;
-   padding: var(--space-12);
-   font-weight: var(--font-weight-medium);
-   font-size: var(--font-size-base);
-   color: var(--color-text);
+   font-size      : var(--font-size-base);
+   font-weight    : var(--font-weight-medium);
+   width          : 30%;
+   padding        : var(--space-12);
+   text-align     : center;
+   vertical-align : middle;
+   color          : var(--color-text);
 }
 
 .bidInfoRow {
-   width: 50%;
-   text-align: right;
-   padding: var(--space-12);
-   font-size: var(--font-size-base);
-   color: var(--color-text-secondary);
+   font-size  : var(--font-size-base);
+   width      : 50%;
+   padding    : var(--space-12);
+   text-align : right;
+   color      : var(--color-text-secondary);
 }
 
 .scoreboardDangerZone {
-   display: flex;
-   justify-content: flex-end;
-   margin-top: var(--space-24);
-   padding-top: var(--space-12);
-   border-top: 1px solid var(--color-card-border-inner);
+   display         : flex;
+   justify-content : flex-end;
+   margin-top      : var(--space-24);
+   padding-top     : var(--space-12);
+   border-top      : 1px solid var(--color-card-border-inner);
 }
 
 .giveUpButton {
-   opacity: 0.5;
-   font-size: var(--font-size-xs);
-   padding: var(--space-4) var(--space-10);
+   font-size : var(--font-size-xs);
+   padding   : var(--space-4) var(--space-10);
+   opacity   : 0.5;
 }
 
 .giveUpButton:hover,
 .giveUpButton:focus,
 .giveUpButton:focus-visible {
-   opacity: 1;
+   opacity : 1;
 }
 
 /* ========================================
    RESPONSIVE STYLES - MOBILE PORTRAIT
    ======================================== */
 
-@media (max-width: 480px) {
+@media (max-width : 480px) {
    .nameForm {
-      padding: var(--space-16);
+      padding : var(--space-16);
    }
 
    .nameTableDiv {
-      width: 100%;
+      width : 100%;
    }
 
    .nameTableFirstCell {
-      width: 40px;
-      padding: var(--space-4);
+      width   : 40px;
+      padding : var(--space-4);
    }
 
    .nameInput {
-      width: 100%;
-      font-size: var(--font-size-sm);
+      font-size : var(--font-size-sm);
+      width     : 100%;
    }
 
    .bidName {
-      width: 100%;
-      display: block;
-      text-align: left;
-      padding: var(--space-8);
-      font-size: var(--font-size-sm);
+      font-size  : var(--font-size-sm);
+      display    : block;
+      width      : 100%;
+      padding    : var(--space-8);
+      text-align : left;
    }
 
    .bidInfoRow {
-      width: 100%;
-      display: block;
-      text-align: left;
-      padding: var(--space-8);
-      font-size: var(--font-size-sm);
+      font-size  : var(--font-size-sm);
+      display    : block;
+      width      : 100%;
+      padding    : var(--space-8);
+      text-align : left;
    }
 
    .scoreboardDangerZone {
-      margin-top: var(--space-20);
+      margin-top : var(--space-20);
    }
 }

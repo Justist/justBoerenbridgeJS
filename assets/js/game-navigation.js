@@ -151,7 +151,9 @@ function toBids(preserveSelections = false) {
          button.checked = false;
       }
 
-      const restoredTrump = preserveSelections ? GameState.spadeTrump[GameState.currentRound] : undefined;
+      const restoredTrump = preserveSelections
+                            ? GameState.spadeTrump[GameState.currentRound]
+                            : undefined;
       if (restoredTrump === true && spadeRadioButtons.length > 0) {
          spadeRadioButtons[0].checked = true;
       } else if (spadeRadioButtons.length > 1) {

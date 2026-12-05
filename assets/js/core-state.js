@@ -205,10 +205,16 @@ function setCurrentScreen(screenId) {
 function createScreenHeader(title, showBackButton = true) {
    const headerChildren = [];
    if (showBackButton) {
-      headerChildren.push(createActionButton("Terug", "goBackOneScreen", "btn btn-outline-secondary btn-sm"));
+      headerChildren.push(createActionButton("Terug",
+                                             "goBackOneScreen",
+                                             "btn btn-outline-secondary btn-sm"));
    }
 
-   headerChildren.push(createNode("h2", { className : `text-center${ showBackButton ? " mt-2" : "" }`, text : title }));
+   headerChildren.push(createNode("h2",
+                                  {
+                                     className : `text-center${ showBackButton ? " mt-2" : "" }`,
+                                     text : title
+                                  }));
    return createNode("div", { className : "mb-3" }, headerChildren);
 }
 

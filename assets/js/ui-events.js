@@ -1,5 +1,6 @@
 function clickSpadeRadioButton() {
-   GameState.spadeTrump[GameState.currentRound] = document.getElementById("spadeRadioButton").checked;
+   GameState.spadeTrump[GameState.currentRound] =
+      document.getElementById("spadeRadioButton").checked;
    saveGameState("bid");
    return updateBidsOrTakesDisplay("bid");
 }
@@ -7,7 +8,8 @@ function clickSpadeRadioButton() {
 function goBackOneScreen() {
    try {
       switch (currentScreenId) {
-         case "bidScreen": {
+         case "bidScreen":
+         {
             if (GameState.currentRound <= 1) {
                const result = toNewGame(true);
                if (result) {
@@ -31,9 +33,17 @@ function goBackOneScreen() {
          case "scoreboardScreen":
             if (GameState.currentRound > 1) {
                GameState.currentRound--;
-               GameState.currentDealerIndex = (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
-               GameState.currentBids = Array.isArray(GameState.bids[GameState.currentRound]) ? [...GameState.bids[GameState.currentRound]] : [];
-               GameState.currentTakes = Array.isArray(GameState.takes[GameState.currentRound]) ? [...GameState.takes[GameState.currentRound]] : [];
+               GameState.currentDealerIndex =
+                  (GameState.currentDealerIndex - 1 + GameState.players.length)
+                  % GameState.players.length;
+               GameState.currentBids =
+                  Array.isArray(GameState.bids[GameState.currentRound])
+                  ? [...GameState.bids[GameState.currentRound]]
+                  : [];
+               GameState.currentTakes =
+                  Array.isArray(GameState.takes[GameState.currentRound])
+                  ? [...GameState.takes[GameState.currentRound]]
+                  : [];
             }
             if (toTakes(true)) {
                saveGameState("take");
@@ -56,22 +66,22 @@ function goBackOneScreen() {
 
 function createActionMap() {
    return new Map([
-      ["applySettingsAndOverview", () => applySettings() && toOverview()],
-      ["clearLocalAndOverview", () => clearLocal() && toOverview()],
-      ["clickSpadeRadioButton", clickSpadeRadioButton],
-      ["forceReload", () => window.location.reload(true)],
-      ["goBackOneScreen", goBackOneScreen],
-      ["storeBids", storeBids],
-      ["storePlayers", storePlayers],
-      ["storeTakesToBids", () => storeTakes(true)],
-      ["storeTakesToScores", () => storeTakes(false)],
-      ["toBids", toBids],
-      ["toGameRules", toGameRules],
-      ["toNewGame", toNewGame],
-      ["toOverview", toOverview],
-      ["toScores", toScores],
-      ["toSettings", toSettings]
-   ]);
+                     ["applySettingsAndOverview", () => applySettings() && toOverview()],
+                     ["clearLocalAndOverview", () => clearLocal() && toOverview()],
+                     ["clickSpadeRadioButton", clickSpadeRadioButton],
+                     ["forceReload", () => window.location.reload(true)],
+                     ["goBackOneScreen", goBackOneScreen],
+                     ["storeBids", storeBids],
+                     ["storePlayers", storePlayers],
+                     ["storeTakesToBids", () => storeTakes(true)],
+                     ["storeTakesToScores", () => storeTakes(false)],
+                     ["toBids", toBids],
+                     ["toGameRules", toGameRules],
+                     ["toNewGame", toNewGame],
+                     ["toOverview", toOverview],
+                     ["toScores", toScores],
+                     ["toSettings", toSettings]
+                  ]);
 }
 
 function shouldPreventDefaultOnClick(trigger) {

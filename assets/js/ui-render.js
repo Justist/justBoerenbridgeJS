@@ -37,7 +37,8 @@ function createNode(tag, options = {}, children = []) {
 }
 
 function createScreenShell(id, contentNode, hidden = true) {
-   const screen = createNode("div", { id, className : `contact-clean${ hidden ? " hidden" : "" }` });
+   const screen = createNode("div",
+                             { id, className : `contact-clean${ hidden ? " hidden" : "" }` });
    screen.appendChild(contentNode);
    return screen;
 }
@@ -222,8 +223,13 @@ function renderScoreboardScreen() {
          text      : `Spel van ${ currentDateLabel }`
       }),
       createNode("div", { className : "form-group" }, [
-         createResponsiveSection(createNode("table", { id : "scoreDataTable", className : "table alignCenter" })),
-         createResponsiveSection(continueTable, { id : "scoreboardToBidButton", className : "alignCenter" }),
+         createResponsiveSection(createNode("table",
+                                            {
+                                               id : "scoreDataTable",
+                                               className : "table alignCenter"
+                                            })),
+         createResponsiveSection(continueTable,
+                                 { id : "scoreboardToBidButton", className : "alignCenter" }),
          createResponsiveSection(otherButtonsTable, {
             id        : "scoreboardToOtherButtons",
             className : "alignCenter hidden"
@@ -244,19 +250,28 @@ function renderTakeScreen() {
       ])
    ]);
 
-   const buttonsTable = createNode("table", { id : "takeScreenButtonsTable", className : "table" }, [
-      createNode("thead", { className : "alignCenter" }, [
-         createNode("tr", { className : "alignCenter" }, [
-            createNode("th", { id : "takeScreenToBidsButton", className : "alignCenter" }, [
-               createActionButton("Naar Bieden", "storeTakesToBids")
-            ]),
-            createNode("th", {}, [
-               createActionButton("Naar Score", "storeTakesToScores")
-            ])
-         ])
-      ]),
-      createNode("tbody")
-   ]);
+   const buttonsTable = createNode("table",
+                                   { id : "takeScreenButtonsTable", className : "table" },
+                                   [
+                                      createNode("thead", { className : "alignCenter" }, [
+                                         createNode("tr", { className : "alignCenter" }, [
+                                            createNode("th",
+                                                       {
+                                                          id : "takeScreenToBidsButton",
+                                                          className : "alignCenter"
+                                                       },
+                                                       [
+                                                          createActionButton("Naar Bieden",
+                                                                             "storeTakesToBids")
+                                                       ]),
+                                            createNode("th", {}, [
+                                               createActionButton("Naar Score",
+                                                                  "storeTakesToScores")
+                                            ])
+                                         ])
+                                      ]),
+                                      createNode("tbody")
+                                   ]);
 
    const form = createNode("form", { id : "takeForm", attrs : { method : "post" } }, [
       createScreenHeader("Halen"),
@@ -266,7 +281,11 @@ function renderTakeScreen() {
          text      : "Ronde X, Deler Y deelt Z kaarten"
       }),
       createNode("div", { className : "form-group" }, [
-         createResponsiveSection(createNode("table", { id : "takeInputTable", className : "table aligncenter" })),
+         createResponsiveSection(createNode("table",
+                                            {
+                                               id : "takeInputTable",
+                                               className : "table aligncenter"
+                                            })),
          createNode("p", { id : "spadeTrumpTakeScreen", className : "alignCenter" }, [
             createNode("strong", { text : "Schoppen wel / niet troef" }),
             createNode("br")
@@ -305,7 +324,7 @@ function renderOverviewScreen() {
    const form = createNode("form", { attrs : { method : "post" } }, [
       createNode("h2", { className : "text-center", text : "Welkom bij Boerenbridge!" }),
       createNode("p", {}, [
-         "Deze app is ontwikkeld door Aad Klaver en Simon Klaver en is bedoeld om scores voor ",
+         "Deze app is bedoeld om scores voor ",
          "Boerenbridge in bij te houden. Onder deze tekst kunt u kiezen of u een nieuw spel wil ",
          "starten of eerst even de regels wil lezen.",
          createNode("br"),
@@ -360,51 +379,59 @@ function renderBidScreen() {
       id        : "bidScreenButtonsTable",
       className : "table hidden"
    }, [
-      createNode("thead", { className : "alignCenter" }, [
-         createNode("tr", { className : "alignCenter" }, [
-            createNode("th", { className : "alignCenter" }, [
-               createActionButton("Naar Halen", "storeBids")
-            ])
-         ])
-      ]),
-      createNode("tbody")
-   ]);
+                                     createNode("thead", { className : "alignCenter" }, [
+                                        createNode("tr", { className : "alignCenter" }, [
+                                           createNode("th", { className : "alignCenter" }, [
+                                              createActionButton("Naar Halen", "storeBids")
+                                           ])
+                                        ])
+                                     ]),
+                                     createNode("tbody")
+                                  ]);
 
    const form = createNode("form", {
       id    : "bidForm",
       attrs : {
-         method                : "post",
+         method               : "post",
          "data-submit-action" : "storeBids"
       }
    }, [
-      createScreenHeader("Bieden"),
-      createNode("p", {
-         id        : "bidScreenTopInfo",
-         className : "alignCenter",
-         text      : "Ronde X, Deler Y deelt Z kaarten"
-      }),
-      createNode("p", { id : "spadeRadioButtonsP", className : "alignCenter" }, [
-         spadeLabel,
-         "    ",
-         otherLabel,
-         createNode("br")
-      ]),
-      createNode("p", {
-         id        : "middleRoundText",
-         className : "alignCenter",
-         text      : "Deze ronde is er geen troef!"
-      }),
-      createNode("div", { className : "form-group" }, [
-         createResponsiveSection(createNode("table", { id : "bidInputTable", className : "table alignCenter" })),
-         createResponsiveSection(infoTable),
-         createAlertBox("spadeTrumpSelectAlert", "Je moet aangeven welke kleur troef is!"),
-         createAlertBox("bidsEqualAlert",
-                        "Aantal geboden slagen mag niet gelijk zijn aan aantal te halen slagen!",
-                        true),
-         createAlertBox("bidsFilledAlert", "Nog niet iedereen heeft geboden!"),
-         createResponsiveSection(buttonTable, { className : "alignCenter" })
-      ])
-   ]);
+                              createScreenHeader("Bieden"),
+                              createNode("p", {
+                                 id        : "bidScreenTopInfo",
+                                 className : "alignCenter",
+                                 text      : "Ronde X, Deler Y deelt Z kaarten"
+                              }),
+                              createNode("p",
+                                         { id : "spadeRadioButtonsP", className : "alignCenter" },
+                                         [
+                                            spadeLabel,
+                                            "    ",
+                                            otherLabel,
+                                            createNode("br")
+                                         ]),
+                              createNode("p", {
+                                 id        : "middleRoundText",
+                                 className : "alignCenter",
+                                 text      : "Deze ronde is er geen troef!"
+                              }),
+                              createNode("div", { className : "form-group" }, [
+                                 createResponsiveSection(createNode("table",
+                                                                    {
+                                                                       id : "bidInputTable",
+                                                                       className : "table alignCenter"
+                                                                    })),
+                                 createResponsiveSection(infoTable),
+                                 createAlertBox("spadeTrumpSelectAlert",
+                                                "Je moet aangeven welke kleur troef is!"),
+                                 createAlertBox("bidsEqualAlert",
+                                                "Aantal geboden slagen mag niet gelijk zijn aan aantal te halen slagen!",
+                                                true),
+                                 createAlertBox("bidsFilledAlert",
+                                                "Nog niet iedereen heeft geboden!"),
+                                 createResponsiveSection(buttonTable, { className : "alignCenter" })
+                              ])
+                           ]);
 
    return createScreenShell("bidScreen", form);
 }
@@ -414,53 +441,57 @@ function renderNewGameScreen() {
       id        : "debugSetMaxCardsDiv",
       className : "form-check alignCenter hidden"
    }, [
-      createNode("label", {
-         className : "form-check-label",
-         attrs     : { for : "debugSetMaxCardsInput" },
-         text      : "Max kaarten:"
-      }),
-      createNode("br"),
-      createNode("input", {
-         id        : "debugSetMaxCardsInput",
-         className : "form-check-input alignCenter",
-         attrs     : {
-            type  : "number",
-            value : "2"
-         }
-      }),
-      createNode("br")
-   ]);
+                                  createNode("label", {
+                                     className : "form-check-label",
+                                     attrs     : { for : "debugSetMaxCardsInput" },
+                                     text      : "Max kaarten:"
+                                  }),
+                                  createNode("br"),
+                                  createNode("input", {
+                                     id        : "debugSetMaxCardsInput",
+                                     className : "form-check-input alignCenter",
+                                     attrs     : {
+                                        type  : "number",
+                                        value : "2"
+                                     }
+                                  }),
+                                  createNode("br")
+                               ]);
 
    const startTable = createNode("table", {
       id        : "newGameButtonTable",
       className : "table hidden"
    }, [
-      createNode("thead", { className : "alignCenter" }, [
-         createNode("tr", { className : "alignCenter" }, [
-            createNode("th", { className : "alignCenter" }, [
-               createActionButton("Start 1e ronde", "storePlayers")
-            ])
-         ])
-      ])
-   ]);
+                                    createNode("thead", { className : "alignCenter" }, [
+                                       createNode("tr", { className : "alignCenter" }, [
+                                          createNode("th", { className : "alignCenter" }, [
+                                             createActionButton("Start 1e ronde", "storePlayers")
+                                          ])
+                                       ])
+                                    ])
+                                 ]);
 
    const form = createNode("form", {
       id    : "newGameForm",
       attrs : { method : "post" }
    }, [
-      createScreenHeader("Nieuw spel"),
-      createNode("div", { className : "form-group nameForm" }, [
-         createResponsiveSection(createNode("table", {
-            id        : "newGameInputTable",
-            className : "table nameTable"
-         }), { className : "nameTableDiv" }),
-         debugDiv,
-         createAlertBox("notEnoughPlayersAlert", "Te weinig spelers ingevoerd!"),
-         createAlertBox("doublePlayerNamesAlert", "Dubbele namen zijn niet toegestaan!", true),
-         createAlertBox("noValidDealerAlert", "Geen (valide) beginspeler aangeklikt!"),
-         createResponsiveSection(startTable, { className : "alignCenter" })
-      ])
-   ]);
+                              createScreenHeader("Nieuw spel"),
+                              createNode("div", { className : "form-group nameForm" }, [
+                                 createResponsiveSection(createNode("table", {
+                                    id        : "newGameInputTable",
+                                    className : "table nameTable"
+                                 }), { className : "nameTableDiv" }),
+                                 debugDiv,
+                                 createAlertBox("notEnoughPlayersAlert",
+                                                "Te weinig spelers ingevoerd!"),
+                                 createAlertBox("doublePlayerNamesAlert",
+                                                "Dubbele namen zijn niet toegestaan!",
+                                                true),
+                                 createAlertBox("noValidDealerAlert",
+                                                "Geen (valide) beginspeler aangeklikt!"),
+                                 createResponsiveSection(startTable, { className : "alignCenter" })
+                              ])
+                           ]);
 
    return createScreenShell("newGameScreen", form);
 }

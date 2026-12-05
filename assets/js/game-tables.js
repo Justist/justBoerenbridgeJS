@@ -168,8 +168,7 @@ function createBidTakeTable(bidOrTake) {
             } else {
                row = table.insertRow(table.rows.length);
             }
-         }
-         else {
+         } else {
             row = table.insertRow();
          }
 

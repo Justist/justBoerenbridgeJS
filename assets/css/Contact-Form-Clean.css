@@ -240,7 +240,6 @@
    --color-border-secondary  : rgba(var(--color-gray-400-rgb), 0.2);
    --color-select-caret      : rgba(var(--color-gray-200-rgb), 0.8);
 
-
    /* RGB versions for dark mode */
    --color-success-rgb       : var(--color-teal-300-rgb);
    --color-error-rgb         : var(--color-red-400-rgb);
