@@ -30,7 +30,7 @@ export const byId = id => document.getElementById(id);
 
 export function show(element, visible) { element.classList.toggle("hidden", ! visible); }
 
-export function button(key, action, id, extra = {}) {
+export function button(key, action, id = undefined, extra = {}) {
    return createNode("button", {
       id,
       text : t(key),

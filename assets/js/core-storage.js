@@ -58,7 +58,9 @@ export function loadSettings() {
       if (raw) {
          const saved = JSON.parse(raw);
          if (saved.version !== SCHEMA_VERSION || validateSettings(saved.values)) {
-            throw new Error("Invalid settings");
+            console.error("Settings rejected", new Error("Invalid settings"));
+            Object.assign(preferences, defaults);
+            return;
          }
          Object.assign(preferences,
             Object.fromEntries(Object.keys(defaults)
