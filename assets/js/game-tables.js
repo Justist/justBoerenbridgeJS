@@ -1,241 +1,181 @@
-// UI CREATION FUNCTIONS
-// ============================================================================
+import { GameState, preferences, SETTING_DEFINITIONS } from "./core-state.js";
+import { cardsInRound, isMiddleRound, playerOrder, totalScores } from "./core-utils.js";
+import { t } from "./i18n.js";
+import { byId, createNode, show } from "./ui-render.js";
 
-/**
- * Create table header
- */
-function createTableHead(table, rowData) {
-   try {
-      const head = table.createTHead();
-      const row = head.insertRow();
-      for (const data of rowData) {
-         const th = document.createElement("th");
-         th.textContent = data;
-         row.appendChild(th);
-      }
-      return row;
-   } catch (e) {
-      alert(`createTableHead: ${ e.message }`);
-      return null;
+function tableParts(id, headings) {
+   const table = byId(id);
+   table.textContent = "";
+   const row = table.createTHead().insertRow();
+   for (const heading of headings) {
+      row.appendChild(createNode("th", { text : heading, attrs : { scope : "col" } }));
+   }
+   return { table, header : row, body : table.createTBody() };
+}
+
+export function renderPlayers() {
+   const { body } = tableParts("newGameInputTable", [t("players.firstDealer"), t("players.names")]);
+   const visible = Math.max(2, GameState.players.length + 1);
+   for (let i = 0; i < preferences.maxPlayers; i++) {
+      const row = body.insertRow();
+      row.id = `playerRow${ i }`;
+      show(row, i < visible);
+      row.insertCell().appendChild(createNode("input", {
+         id : `radioDealer-${ i }`, attrs : {
+            type : "radio", name : "firstDealer", value : i, "data-dealer" : i,
+            "aria-label" : t("accessibility.dealer",
+               {
+                  name : GameState.players[i] || t("players.default",
+                     { number : i + 1 })
+               })
+         }
+      }));
+      byId(`radioDealer-${ i }`).checked = i === GameState.currentDealerIndex;
+      const input = createNode("input", {
+         id : `nameChoice-${ i }`, className : "form-control nameInput", attrs : {
+            list : "nameList",
+            "data-player-input" : i,
+            autocomplete : "off",
+            placeholder : t("players.placeholder"),
+            "aria-label" : t("accessibility.player", { number : i + 1 })
+         }
+      });
+      input.value = GameState.players[i] || "";
+      row.insertCell().appendChild(input);
+   }
+   const list = byId("nameList");
+   list.textContent = "";
+   for (let i = 1; i <= 8; i++) {
+      list.appendChild(createNode("option", {
+         attrs : {
+            value : t("players.default", { number : i })
+         }
+      }));
    }
 }
 
-/**
- * Create table header with colspan for last column
- */
-function createStretchTableHead(table, rowData, colspanCount) {
-   try {
-      const headRow = createTableHead(table, rowData.slice(0, -1));
-      const th = document.createElement("th");
-      th.setAttribute("colspan", colspanCount);
-      th.textContent = rowData[rowData.length - 1];
-      headRow.appendChild(th);
-      return true;
-   } catch (e) {
-      alert(`createStretchTableHead: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Create players table for new game setup
- */
-function createPlayersTable() {
-   try {
-      const playerTable = document.getElementById("newGameInputTable");
-      clearElement(playerTable);
-      const nameListId = "nameList";
-
-      const maxPlayers = settings.getValue("maxPlayers");
-      for (let playerIndex = 0; playerIndex < maxPlayers; playerIndex++) {
-         const row = playerTable.insertRow();
-         if (playerIndex > 1) {
-            toggleElement(row, false);
-         }
-         row.id = `playerRow${ playerIndex }`;
-
-         // Dealer radio button cell
-         const dealerCell = row.insertCell(0);
-         dealerCell.classList.add("vertCenter");
-         dealerCell.addEventListener("click", () => {
-            updatePlayers(playerIndex, "-1");
-         });
-
-         const radioButton = createRadioButton(
-            "firstDealer",
-            `radioDealer-${ playerIndex }`,
-            "vertCenter",
-            false
-         );
-         dealerCell.appendChild(radioButton);
-
-         // Name input cell
-         const nameCell = row.insertCell(1);
-         nameCell.classList.add("vertCenter");
-
-         const nameInput = document.createElement("input");
-         nameInput.classList.add("form-control");
-         nameInput.id = `nameChoice-${ playerIndex }`;
-         nameInput.setAttribute("list", nameListId);
-         nameInput.setAttribute("placeholder", "Kies een speler of typ een naam");
-         nameInput.addEventListener("change", (e) => {
-            updatePlayers(playerIndex, e.target.value);
-         });
-         nameCell.appendChild(nameInput);
-
-      }
-
-      const nameList = document.createElement("datalist");
-      nameList.id = nameListId;
-      for (const playerName of GameState.regularPlayers) {
-         const option = document.createElement("option");
-         option.value = playerName;
-         option.textContent = playerName;
-         nameList.appendChild(option);
-      }
-      playerTable.appendChild(nameList);
-
-      if (GameState.debug) {
-         toggleElement(document.getElementById("debugSetMaxCardsDiv"), true);
-      }
-
-      return createTableHead(playerTable, ["Eerste deler", "Namen spelers"]);
-   } catch (e) {
-      alert(`createPlayersTable: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Show player fields from given index onwards
- */
-function showNextPlayerFields(index) {
-   try {
-      const maxPlayers = settings.getValue("maxPlayers");
-      for (let i = index + 1; i < maxPlayers; i++) {
-         const row = document.getElementById(`playerRow${ i }`);
-         toggleElement(row, true);
-
-         // Only show one empty line
-         const input = document.getElementById(`nameChoice-${ i }`);
-         if (input.value === "") {
-            break;
-         }
-      }
-      return true;
-   } catch (e) {
-      alert(`showNextPlayerFields: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Hide player fields from given index onwards
- */
-function hideNextPlayerFields(index) {
-   try {
-      const maxPlayers = settings.getValue("maxPlayers");
-      for (let i = index + 1; i < maxPlayers; i++) {
-         const row = document.getElementById(`playerRow${ i }`);
-         toggleElement(row, false);
-      }
-      return true;
-   } catch (e) {
-      alert(`hideNextPlayerFields: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Create bid/take input table
- */
-function createBidTakeTable(bidOrTake) {
-   try {
-      const table = document.getElementById(`${ bidOrTake }InputTable`);
-      clearElement(table);
-
-      const currentCards = getCurrentCards();
-      const currentScores = calculateTotalScores();
-
-      for (let i = 0; i < GameState.players.length; i++) {
-         let row;
-
-         // Keep dealer in the last row by placing post-dealer players before existing rows.
-         if (settings.getSetting("dealerLast")?.value === true) {
-            if (i > GameState.currentDealerIndex) {
-               const insertIndex = i - GameState.currentDealerIndex - 1;
-               row = table.insertRow(insertIndex);
-            } else {
-               row = table.insertRow(table.rows.length);
-            }
-         } else {
-            row = table.insertRow();
-         }
-
-         row.id = `${ bidOrTake }Player${ i }`;
-
-         // Player name cell
-         const nameCell = row.insertCell(0);
-         nameCell.classList.add(`${ bidOrTake }Name`);
-         nameCell.textContent = GameState.players[i];
-         if (i === GameState.currentDealerIndex) {
-            nameCell.textContent += "*";
-         }
-
-         // Score cell
-         const scoreCell = row.insertCell(1);
-         scoreCell.textContent = currentScores[i] || 0;
-
-         // Bid cell (for takes)
-         if (bidOrTake === "take") {
-            const bidCell = row.insertCell(2);
-            bidCell.textContent = GameState.bids[GameState.currentRound][i];
-         }
-
-         // Number cells (0 to currentCards)
-         for (let cell_number = 0; cell_number <= currentCards; cell_number++) {
-            const numberCell = row.insertCell(-1);
-            numberCell.id = `${ bidOrTake }number${ i }${ cell_number }`;
-            numberCell.textContent = `${ cell_number }`;
-            numberCell.addEventListener("click", () => {
-               clickBidOrTakeButton(row, cell_number, i, bidOrTake);
+export function renderSettings() {
+   const { body } = tableParts("settingsTable",
+      [t("settings.heading"), t("common.off"), t("common.on")]);
+   for (const [key, definition] of Object.entries(SETTING_DEFINITIONS)) {
+      const row = body.insertRow();
+      const label = t(`settings.${ key }`);
+      row.insertCell().textContent = label;
+      if (definition.type === "boolean") {
+         for (const [index, value] of [false, true].entries()) {
+            const input = createNode("input", {
+               id : `${ definition.id }radioId${ index + 1 }`, attrs : {
+                  type : "radio", name : `${ definition.id }radio`,
+                  "aria-label" : t("settings.optionLabel",
+                     {
+                        setting : label,
+                        value : t(value ? "common.on" : "common.off")
+                     })
+               }
             });
+            input.checked = preferences[key] === value;
+            row.insertCell().appendChild(input);
          }
+      } else {
+         const cell = row.insertCell();
+         cell.colSpan = 2;
+         const input = createNode("input", {
+            id : `${ definition.id }numberId`, attrs : {
+               type : "number",
+               min : definition.min,
+               max : definition.max,
+               step : 1,
+               "aria-label" : label
+            }
+         });
+         input.value = preferences[key];
+         cell.appendChild(input);
       }
-
-      // Update spade trump display for takes
-      if (bidOrTake === "take") {
-         const spadeText = document.getElementById("spadeTrumpTakeScreen");
-         spadeText.textContent = GameState.spadeTrump[GameState.currentRound]
-                                 ? "Schoppenrondje!"
-                                 : "Normale ronde";
-      }
-
-      return table;
-   } catch (e) {
-      alert(`createBidTakeTable: ${ e.message }`);
-      return null;
    }
 }
 
-/**
- * Clear highlighting for a player's bid/take selections
- */
-function clearHighlights(playerIndex, bidOrTake) {
-   try {
-      const currentCards = getCurrentCards();
-      for (let number = 0; number <= currentCards; number++) {
-         const cell = document.getElementById(`${ bidOrTake }number${ playerIndex }${ number }`);
-         if (cell.classList.contains("highlighted")) {
-            cell.classList.remove("highlighted");
-         }
-         cell.classList.add("unhighlighted");
+export function renderSelectionTable(phase) {
+   const state = GameState;
+   const cards = cardsInRound(state.currentRound,
+      state.maxCardsThisGame,
+      state.rules.roundWithoutTrump);
+   const bid = phase === "bid";
+   const headings = [t("table.players"), t("table.scores"), ...(bid ? [] : [t("table.bidPast")]),
+      t(bid ? "table.bid" : "table.take")];
+   const { header, body } = tableParts(`${ phase }InputTable`, headings);
+   header.lastElementChild.colSpan = cards + 1;
+   const totals = totalScores(state);
+   for (const i of
+      playerOrder(state.players.length, state.currentDealerIndex, state.rules.dealerLast)) {
+      const row = body.insertRow();
+      row.id = `${ phase }Player${ i }`;
+      const name = i === state.currentDealerIndex
+         ? t("table.dealer", { name : state.players[i] })
+         : state.players[i];
+      row.appendChild(createNode("th", { text : name, attrs : { scope : "row" } }));
+      row.insertCell().textContent = totals[i];
+      if (! bid) {
+         row.insertCell().textContent = state.bids[state.currentRound][i];
       }
-      return true;
-   } catch (e) {
-      alert(`clearHighlights: ${ e.message }`);
-      return false;
+      for (let number = 0; number <= cards; number++) {
+         row.insertCell().appendChild(createNode("button", {
+            id : `${ phase }number${ i }${ number }`,
+            text : String(number),
+            className : "number-choice",
+            attrs : {
+               type : "button", "data-action" : "selection", "data-phase" : phase,
+               "data-player" : i, "data-value" : number, "aria-pressed" : "false",
+               "aria-label" : t(`accessibility.${ phase }`, { name : state.players[i], number })
+            }
+         }));
+      }
    }
 }
 
-// ============================================================================
+export function renderScoreboard() {
+   const state = GameState;
+   const spades = state.rules.spadeDouble;
+   const headings = [t("table.round"),
+      t("table.cards"),
+      ...(spades ? [t("common.spade")] : []),
+      ...state.players];
+   const { body } = tableParts("scoreDataTable", headings);
+   const totals = totalScores(state);
+   for (let round = 0; round < state.currentRound; round++) {
+      const row = body.insertRow();
+      row.insertCell().textContent = round || "";
+      row.insertCell().textContent =
+         round ? cardsInRound(round, state.maxCardsThisGame, state.rules.roundWithoutTrump) : "";
+      if (spades) {
+         row.insertCell().textContent = round && isMiddleRound(state, round)
+            ? t("common.notApplicable")
+            : (state.spadeTrump[round]
+               ? t("common.spade")
+               : "");
+      }
+      state.players.forEach((name, i) => {
+         const cell = row.insertCell();
+         if (! round) {
+            cell.textContent = totals[i];
+         } else {
+            cell.appendChild(createNode("button", {
+               text : String(state.scores[round][i]), className : "score-choice", attrs : {
+                  type : "button",
+                  "data-action" : "toggleScore",
+                  "data-round" : round,
+                  "data-player" : i,
+                  "aria-pressed" : "false",
+                  "aria-label" : t("accessibility.score", { round, name })
+               }
+            }));
+         }
+      });
+   }
+   const date = new Date(state.createdAt).toLocaleString(t("meta.language"), {
+      day : "2-digit", month : "2-digit", year : "numeric", hour : "2-digit", minute : "2-digit"
+   });
+   byId("dateTimeScoreBoard").textContent = t("scores.date", { date });
+   const finished = state.currentRound > state.maxRounds;
+   show(byId("scoreboardToBidButton"), ! finished);
+   show(byId("scoreboardToOtherButtons"), finished);
+}

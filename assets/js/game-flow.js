@@ -1,416 +1,370 @@
-// EVENT HANDLERS & NAVIGATION
-// ============================================================================
+import {
+   defaultSettings, GameState, preferences, resetGameState, SETTING_DEFINITIONS, validateSettings
+} from "./core-state.js";
+import { clearAppStorage, clearSavedGameState, saveGameState, saveSettings } from "./core-storage.js";
+import {
+   cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
+} from "./core-utils.js";
+import { renderPlayers, renderScoreboard, renderSelectionTable, renderSettings } from "./game-tables.js";
+import { t } from "./i18n.js";
+import { byId, show } from "./ui-render.js";
 
-/**
- * Update player fields based on name change or dealer selection
- */
-function updatePlayers(index, value) {
-   try {
-      let result;
-      let currentDealer = index;
+let currentScreen = "overviewScreen";
+const phaseScreens = {
+   newGame : "newGameScreen",
+   bid : "bidScreen",
+   take : "takeScreen",
+   score : "scoreboardScreen"
+};
+const currentCards = () => cardsInRound(GameState.currentRound,
+   GameState.maxCardsThisGame,
+   GameState.rules.roundWithoutTrump);
 
-      const notEnoughPlayersAlert = document.getElementById("notEnoughPlayersAlert");
-      const noValidDealerAlert = document.getElementById("noValidDealerAlert");
-      const doublePlayerNamesAlert = document.getElementById("doublePlayerNamesAlert");
-      const buttonElement = document.getElementById("newGameButtonTable");
+export function notify(key) {
+   const node = byId("notification");
+   node.textContent = t(key);
+   show(node, true);
+}
 
-      if (value === "-1") {
-         // Dealer radio button clicked
-         document.getElementById(`radioDealer-${ index }`).checked = true;
-         result = true;
-      } else {
-         // Player name changed
-         currentDealer = getCheckedRadioIndex(document.getElementById("newGameForm"));
-         result = value ? showNextPlayerFields(index) : hideNextPlayerFields(index);
-      }
+export function handleError(error) {
+   console.error(error);
+   notify("errors.unexpected");
+}
 
-      const conditionValidDealer = checkDealerValidity(currentDealer);
-      const conditionEnoughPlayers =
-               findFirstHiddenNameField() >= settings.getValue("minPlayers");
-      const conditionNoDoublePlayers = checkNoDuplicatePlayers();
-
-      return result &&
-             toggleElement(noValidDealerAlert, ! conditionValidDealer) &&
-             toggleElement(notEnoughPlayersAlert, ! conditionEnoughPlayers) &&
-             toggleElement(doublePlayerNamesAlert, ! conditionNoDoublePlayers) &&
-             toggleElement(buttonElement,
-             conditionEnoughPlayers && conditionValidDealer && conditionNoDoublePlayers);
-   } catch (e) {
-      alert(`updatePlayers: ${ e.message }`);
-      return false;
+function showScreen(id, focus = true) {
+   for (const screen of byId("app").children) {
+      show(screen, screen.id === id);
+   }
+   currentScreen = id;
+   if (focus) {
+      byId(id).focus();
    }
 }
 
-/**
- * Store player selections and move to bidding screen
- */
+function commit() {
+   saveGameState();
+   renderCurrentPhase();
+}
+
+export function renderCurrentPhase(focus = true) {
+   const { phase } = GameState;
+   if (phase === "newGame") {
+      renderPlayers();
+      updateSetup(false);
+   } else if (phase === "bid" || phase === "take") {
+      renderSelectionTable(phase);
+      const cards = currentCards();
+      byId(`${ phase }ScreenTopInfo`).textContent =
+         t(`round.${ phase }.${ cards === 1 ? "one" : "other" }`, {
+            round : GameState.currentRound,
+            dealer : GameState.players[GameState.currentDealerIndex],
+            count : cards
+         });
+      if (phase === "bid") {
+         const middle = isMiddleRound(GameState);
+         show(byId("middleRoundText"), middle);
+         show(byId("spadeRadioButtonsP"), GameState.rules.spadeDouble && ! middle);
+         byId("spadeRadioButton").checked = GameState.spadeTrump[GameState.currentRound] === true;
+         byId("otherTrumpRadioButton").checked =
+            GameState.spadeTrump[GameState.currentRound] !== true;
+      } else {
+         show(byId("spadeTrumpTakeScreen"), ! isMiddleRound(GameState));
+         byId("spadeTrumpTakeScreen").textContent =
+            t(GameState.spadeTrump[GameState.currentRound] ? "round.spades" : "round.normal");
+         show(byId("takeScreenToBidsButton"), GameState.currentRound < GameState.maxRounds);
+      }
+      renderSelections(phase);
+   } else if (phase === "score") {
+      renderScoreboard();
+   }
+   showScreen(phaseScreens[phase] || "overviewScreen", focus);
+}
+
+function renderSelections(phase) {
+   const values = phase === "bid" ? GameState.currentBids : GameState.currentTakes;
+   byId(`${ phase }InputTable`).querySelectorAll("button[data-player]").forEach(button => {
+      const selected = values[Number(button.dataset.player)] === Number(button.dataset.value);
+      button.classList.toggle("highlighted", selected);
+      button.setAttribute("aria-pressed", String(selected));
+   });
+   const status = selectionStatus(values, GameState.players.length, currentCards(), phase);
+   byId(`${ phase }InfoRow`).textContent =
+      t("round.ratio", { sum : status.sum, cards : currentCards() });
+   show(byId(`${ phase }sFilledAlert`), ! status.complete);
+   show(byId(`${ phase }sEqualAlert`),
+      phase === "bid" ? status.sum === currentCards() : status.sum !== currentCards());
+   show(byId(`${ phase }ScreenButtonsTable`), status.valid);
+   if (phase === "bid") {
+      show(byId("spadeTrumpSelectAlert"), false);
+   }
+}
+
+function startSetup(preserve = false) {
+   resetGameState(preserve);
+   GameState.phase = "newGame";
+   GameState.createdAt = new Date().toISOString();
+   clearSavedGameState();
+   renderCurrentPhase();
+   if (preserve) {
+      saveGameState();
+   }
+}
+
+function setupValues() {
+   const inputs = Array.from(byId("newGameForm").querySelectorAll("input[data-player-input]"));
+   let firstEmpty = inputs.findIndex(input => ! input.value.trim());
+   if (firstEmpty < 0) {
+      firstEmpty = inputs.length;
+   }
+   const players = inputs.slice(0, firstEmpty).map(input => input.value.trim());
+   const dealerInput = byId("newGameForm").querySelector("input[name=firstDealer]:checked");
+   const dealer = dealerInput ? Number(dealerInput.value) : -1;
+   return {
+      inputs, firstEmpty, players, dealer,
+      enough : players.length >= preferences.minPlayers,
+      unique : new Set(players).size === players.length,
+      dealerValid : dealer >= 0 && dealer < players.length
+   };
+}
+
+function updateSetup(persist = true) {
+   const setup = setupValues();
+   for (let i = 0; i < setup.inputs.length; i++) {
+      show(byId(`playerRow${ i }`),
+         i <= setup.firstEmpty || i < Math.min(2, preferences.maxPlayers));
+      byId(`radioDealer-${ i }`).setAttribute("aria-label", t("accessibility.dealer", {
+         name : setup.inputs[i].value.trim() || t("players.default", { number : i + 1 })
+      }));
+   }
+   show(byId("notEnoughPlayersAlert"), ! setup.enough);
+   show(byId("doublePlayerNamesAlert"), ! setup.unique);
+   show(byId("noValidDealerAlert"), ! setup.dealerValid);
+   const valid = setup.enough && setup.unique && setup.dealerValid;
+   show(byId("newGameButtonTable"), valid);
+   // Retain the full form draft in memory; persist only unambiguous valid setups.
+   GameState.players = setup.players;
+   GameState.currentDealerIndex = setup.dealer;
+   if (persist) {
+      if (valid) {
+         saveGameState();
+      } else {
+         clearSavedGameState();
+      }
+   }
+   return valid;
+}
+
 function storePlayers() {
-   try {
-      const localPlayers = new Set();
-      const playerForm = document.getElementById("newGameForm");
-      const currentDealerIndex = getCheckedRadioIndex(playerForm);
-      const selectFields = getElementsBySelector(playerForm, "input[list]");
-
-      for (let i = 0; i < selectFields.length; i++) {
-         const name = selectFields[i].value;
-         if (name) {
-            localPlayers.add(name);
-         } else {
-            break; // Stop at first empty field
-         }
-      }
-
-      GameState.players = Array.from(localPlayers);
-      GameState.currentDealerIndex = currentDealerIndex;
-
-      // Calculate max cards
-      if (GameState.debug) {
-         const maxCardsInput = document.getElementById("debugSetMaxCardsInput").value;
-         if (maxCardsInput) {
-            GameState.maxCardsThisGame = parseInt(maxCardsInput, 10);
-         }
-      } else {
-         const cardsPerPlayer = Math.floor(52 / GameState.players.length);
-         const shouldReduceByOne = 52 % GameState.players.length === 0 ? 1 : 0;
-         GameState.maxCardsThisGame = Math.min(
-            cardsPerPlayer - shouldReduceByOne,
-            settings.getValue("maxCardsPossible")
-         );
-      }
-
-      GameState.maxRounds = (GameState.maxCardsThisGame * 2) +
-                            (settings.getValue("roundWithoutTrump") ? 1 : -1);
-
-      // Initialize scores array
-      for (let _ of GameState.players) {
-         GameState.scores[0].push(0);
-      }
-
-      saveGameState("bid");
-      return toBids();
-   } catch (e) {
-      alert(`storePlayers: ${ e.message }`);
-      return false;
+   if (! updateSetup(false)) {
+      return;
    }
+   GameState.rules = { ...preferences };
+   GameState.maxCardsThisGame =
+      maxCardsForPlayers(GameState.players.length, GameState.rules.maxCardsPossible);
+   GameState.maxRounds = roundCount(GameState.maxCardsThisGame, GameState.rules.roundWithoutTrump);
+   GameState.scores = { 0 : Array(GameState.players.length).fill(0) };
+   GameState.jsonFileName = `bb${ GameState.createdAt.replace(/\D/g, "").slice(0, 14) }`;
+   enterBids();
 }
 
-/**
- * Handle bid or take button click
- */
-function clickBidOrTakeButton(playerRow, number, playerIndex, bidOrTake) {
-   try {
-      clearHighlights(playerIndex, bidOrTake);
-
-      const offset = bidOrTake === "bid" ? 2 : 3;
-      if (bidOrTake === "bid") {
-         GameState.currentBids[playerIndex] = number;
-      } else {
-         GameState.currentTakes[playerIndex] = number;
-      }
-
-      const cellToHighlight = playerRow.children[number + offset];
-      cellToHighlight.classList.remove("unhighlighted");
-      cellToHighlight.classList.add("highlighted");
-
-      saveGameState(bidOrTake);
-      return updateBidsOrTakesDisplay(bidOrTake);
-   } catch (e) {
-      alert(`clickBidOrTakeButton: ${ e.message }`);
-      return false;
+function enterBids(preserve = false) {
+   if (GameState.currentRound > GameState.maxRounds) {
+      return;
    }
+   GameState.phase = "bid";
+   if (! preserve) {
+      GameState.currentBids = [];
+      GameState.currentTakes = [];
+   }
+   if (! preserve || ! GameState.rules.spadeDouble || isMiddleRound(GameState)) {
+      GameState.spadeTrump[GameState.currentRound] = false;
+   }
+   commit();
 }
 
-/**
- * Update bid/take display and button visibility
- */
-function updateBidsOrTakesDisplay(bidOrTake) {
-   try {
-      const isBidScreen = bidOrTake === "bid";
-      const infoRowId = isBidScreen ? "bidInfoRow" : "takeInfoRow";
-      const infoRow = document.getElementById(infoRowId);
-      const currentArray = isBidScreen ? GameState.currentBids : GameState.currentTakes;
-      const currentCards = getCurrentCards();
-
-      // Calculate sum and number of selected values in one pass.
-      let sum = 0;
-      let filledCount = 0;
-      for (const num of currentArray) {
-         if (num !== undefined && num !== null) {
-            sum += num;
-            filledCount++;
-         }
-      }
-
-      infoRow.textContent = `${ sum } / ${ currentCards }`;
-
-      const equalSum = sum === currentCards;
-      const allFilled = filledCount === GameState.players.length;
-      const spadeRadioChecked = isBidScreen
-                                ? getCheckedRadioIndex(document.getElementById("spadeRadioButtonsP"))
-                                  !== -1
-                                : true;
-
-      const equalAlert = document.getElementById(`${ bidOrTake }sEqualAlert`);
-      const filledAlert = document.getElementById(`${ bidOrTake }sFilledAlert`);
-      const spadeAlert = document.getElementById("spadeTrumpSelectAlert");
-      const buttonElement = document.getElementById(`${ bidOrTake }ScreenButtonsTable`);
-
-      const shouldShowEqualAlert = isBidScreen ? equalSum : ! equalSum;
-      const shouldEnableButton = (isBidScreen ? ! equalSum : equalSum)
-                                 && allFilled
-                                 && spadeRadioChecked;
-
-      toggleElement(equalAlert, shouldShowEqualAlert);
-      toggleElement(filledAlert, ! allFilled);
-      if (isBidScreen) {
-         toggleElement(spadeAlert, ! spadeRadioChecked);
-      }
-      toggleElement(buttonElement, shouldEnableButton);
-
-      return true;
-   } catch (e) {
-      alert(`updateBidsOrTakesDisplay: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Store bids and move to takes screen
- */
 function storeBids() {
-   try {
-      GameState.bids[GameState.currentRound] = GameState.currentBids;
-      GameState.spadeTrump[GameState.currentRound] =
-         document.getElementById("spadeRadioButton").checked;
-      saveGameState("take");
-      return toTakes();
-   } catch (e) {
-      alert(`storeBids: ${ e.message }`);
-      return false;
+   if (GameState.phase !== "bid" || ! selectionStatus(GameState.currentBids,
+      GameState.players.length,
+      currentCards(),
+      "bid").valid) {
+      return;
+   }
+   GameState.bids[GameState.currentRound] = [...GameState.currentBids];
+   GameState.currentTakes = [];
+   GameState.phase = "take";
+   commit();
+}
+
+function storeTakes(continueGame) {
+   if (GameState.phase !== "take" || ! selectionStatus(GameState.currentTakes,
+      GameState.players.length,
+      currentCards(),
+      "take").valid) {
+      return;
+   }
+   const round = GameState.currentRound;
+   GameState.takes[round] = [...GameState.currentTakes];
+   GameState.scores[round] = scoreRound(GameState.bids[round], GameState.currentTakes,
+      GameState.rules.spadeDouble && GameState.spadeTrump[round]);
+   // Editing an earlier round invalidates all later history.
+   for (const collection of ["bids", "takes", "scores", "spadeTrump"]) {
+      for (const key of Object.keys(GameState[collection])) {
+         if (Number(key) > round) {
+            delete GameState[collection][key];
+         }
+      }
+   }
+   GameState.currentRound++;
+   GameState.currentDealerIndex = (GameState.currentDealerIndex + 1) % GameState.players.length;
+   GameState.currentBids = [];
+   GameState.currentTakes = [];
+   if (continueGame && GameState.currentRound <= GameState.maxRounds) {
+      enterBids();
+   } else {
+      GameState.phase = "score";
+      commit();
    }
 }
 
-/**
- * Store takes and move to scores or back to bids
- */
-function storeTakes(bidButtonPressed) {
-   try {
-      GameState.takes[GameState.currentRound] = GameState.currentTakes;
-      const scoresUpdated = updateScores();
-
-      GameState.currentRound++;
-      GameState.currentDealerIndex++;
-      GameState.currentDealerIndex %= GameState.players.length;
-
-      const continueGame = bidButtonPressed && (GameState.currentRound <= GameState.maxRounds);
-      saveGameState(continueGame ? "bid" : "score");
-      return scoresUpdated && (continueGame ? toBids() : toScores());
-   } catch (e) {
-      alert(`storeTakes: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Handle score cell click to toggle display
- */
-function clickScoreCell(element, round, playerIndex) {
-   try {
-      const clicked = element.getAttribute("clicked");
-
-      if (clicked === "true") {
-         element.textContent = GameState.scores[round][playerIndex];
-         element.setAttribute("clicked", "false");
-      } else if (clicked === "false") {
-         element.textContent = formatString(
-            "%s / %s",
-            GameState.bids[round][playerIndex],
-            GameState.takes[round][playerIndex]
-         );
-         element.setAttribute("clicked", "true");
+function back() {
+   if (currentScreen === "bidScreen") {
+      if (GameState.currentRound === 1) {
+         startSetup(true);
       } else {
-         alert("Invalid clicked attribute value!");
-         return false;
+         GameState.phase = "score";
+         commit();
       }
-
-      return true;
-   } catch (e) {
-      alert(`clickScoreCell: ${ e.message }`);
-      return false;
+   } else if (currentScreen === "takeScreen") {
+      enterBids(true);
+   } else if (currentScreen === "scoreboardScreen") {
+      if (GameState.currentRound <= 1) {
+         return;
+      }
+      GameState.currentRound--;
+      GameState.currentDealerIndex =
+         (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
+      GameState.currentBids = [...GameState.bids[GameState.currentRound]];
+      GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
+      GameState.phase = "take";
+      commit();
+   } else {
+      if (currentScreen === "newGameScreen") {
+         clearSavedGameState();
+      }
+      showScreen("overviewScreen");
    }
 }
 
-/**
- * Create scoreboard for current game state
- */
-function createScoreBoard() {
-   try {
-      const scoreTable = document.getElementById("scoreDataTable");
-      clearElement(scoreTable);
-
-      const totalScores = calculateTotalScores();
-      const spadeDouble = settings.getValue("spadeDouble");
-
-      for (let round = 0; round < GameState.currentRound; round++) {
-         const scoreRow = scoreTable.insertRow();
-
-         // Round number
-         const roundCell = scoreRow.insertCell(0);
-         roundCell.textContent = round === 0 ? "" : round;
-
-         // Card count
-         const cardsCell = scoreRow.insertCell(1);
-         cardsCell.textContent = round === 0 ? "" : getCurrentCards(round);
-
-         // Spade trump indicator
-         if (spadeDouble) {
-            const spadeCell = scoreRow.insertCell(2);
-            const isMiddleRound = settings.getValue("roundWithoutTrump") &&
-                                  (round === GameState.maxCardsThisGame + 1);
-            spadeCell.textContent =
-               isMiddleRound ? "NVT" : (GameState.spadeTrump[round] ? "\u2660" : "");
-         }
-
-         // Player scores
-         for (let playerIndex = 0; playerIndex < GameState.players.length; playerIndex++) {
-            const scoreCell = scoreRow.insertCell(-1);
-
-            if (round === 0) {
-               scoreCell.textContent = totalScores[playerIndex];
-            } else {
-               scoreCell.textContent = GameState.scores[round][playerIndex];
-               scoreCell.setAttribute("clicked", "false");
-               scoreCell.addEventListener("click", () => {
-                  clickScoreCell(scoreCell, round, playerIndex);
-               });
-            }
-         }
-      }
-
-      // Update button visibility
-      if (GameState.currentRound > GameState.maxRounds) {
-         toggleElement(document.getElementById("scoreboardToBidButton"), false);
-         toggleElement(document.getElementById("scoreboardToOtherButtons"), true);
-      }
-
-      const rowData = ["Ronde", "Kaarten", ...GameState.players];
-      if (spadeDouble) {
-         rowData.splice(2, 0, "\u2660");
-      }
-
-      return createTableHead(scoreTable, rowData);
-   } catch (e) {
-      alert(`createScoreBoard: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Create settings UI
- */
-function createSettingsScreen() {
-   try {
-      const settingsTable = document.getElementById("settingsTable");
-      clearElement(settingsTable);
-
-      // Header row
-      const headerRow = settingsTable.insertRow();
-      headerRow.insertCell(0).textContent = "Instelling:";
-      headerRow.insertCell(1).textContent = "Uit";
-      headerRow.insertCell(2).textContent = "Aan";
-
-      // Settings rows
-      for (const key in settings) {
-         if (! settings.hasOwnProperty(key)) {
-            continue;
-         }
-
-         const setting = settings.getSetting(key);
-         const row = settingsTable.insertRow();
-
-         row.insertCell(0).textContent = setting.text;
-
-         if (setting.type === "boolean") {
-            const offCell = row.insertCell(1);
-            const onCell = row.insertCell(2);
-
-            offCell.appendChild(createRadioButton(
-               `${ setting.id }radio`,
-               `${ setting.id }radioId1`,
-               "alignLeft",
-               setting.value === false
-            ));
-
-            onCell.appendChild(createRadioButton(
-               `${ setting.id }radio`,
-               `${ setting.id }radioId2`,
-               "alignLeft",
-               setting.value === true
-            ));
-         } else if (setting.type === "number") {
-            const inputCell = row.insertCell(1);
-            inputCell.setAttribute("colspan", "2");
-
-            const numberInput = document.createElement("input");
-            numberInput.type = "number";
-            numberInput.id = `${ setting.id }numberId`;
-            numberInput.value = setting.value;
-            numberInput.min = setting.min;
-            numberInput.max = setting.max;
-
-            inputCell.appendChild(numberInput);
-         }
-      }
-
-      return toggleElement(document.getElementById("settingsScreen"), true);
-   } catch (e) {
-      alert(`createSettingsScreen: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Apply settings from UI to settings object
- */
 function applySettings() {
-   try {
-      for (const key in settings) {
-         if (! settings.hasOwnProperty(key)) {
-            continue;
-         }
-
-         const setting = settings.getSetting(key);
-         let newValue;
-
-         if (setting.type === "boolean") {
-            newValue = document.getElementById(`${ setting.id }radioId2`).checked;
-         } else if (setting.type === "number") {
-            newValue = parseInt(document.getElementById(`${ setting.id }numberId`).value, 10);
-
-            // Validate number input
-            if (isNaN(newValue) || newValue < setting.min || newValue > setting.max) {
-               alert(formatString(
-                  "%s must be between %s and %s",
-                  setting.text.slice(0, -2),
-                  setting.min,
-                  setting.max
-               ));
-               return false;
-            }
-         } else {
-            console.warn(`Unknown setting type: ${ setting.type }`);
-            continue;
-         }
-
-         settings[key].value = newValue;
-      }
-
-      return settings.validateAll() && saveSettings();
-   } catch (e) {
-      alert(`applySettings: ${ e.message }`);
-      return false;
+   const candidate = {};
+   for (const [key, definition] of Object.entries(SETTING_DEFINITIONS)) {
+      candidate[key] = definition.type === "boolean"
+         ? byId(`${ definition.id }radioId2`).checked
+         : byId(`${ definition.id }numberId`).valueAsNumber;
    }
+   const error = validateSettings(candidate);
+   if (error) {
+      alert(t(error.key,
+         { ...error, setting : error.setting ? t(`settings.${ error.setting }`) : "" }));
+      return;
+   }
+   Object.assign(preferences, candidate);
+   saveSettings();
+   showScreen("overviewScreen");
 }
 
-// ============================================================================
-// SCREEN NAVIGATION
+function selection(button) {
+   const { phase } = button.dataset;
+   if (GameState.phase !== phase) {
+      return;
+   }
+   const player = Number(button.dataset.player);
+   const value = Number(button.dataset.value);
+   if (! Number.isInteger(player) || player < 0 || player >= GameState.players.length ||
+      ! Number.isInteger(value) || value < 0 || value > currentCards()) {
+      return;
+   }
+   const values = phase === "bid" ? GameState.currentBids : GameState.currentTakes;
+   values[player] = value;
+   saveGameState();
+   renderSelections(phase);
+}
+
+function toggleScore(button) {
+   const round = Number(button.dataset.round), player = Number(button.dataset.player);
+   const details = button.getAttribute("aria-pressed") !== "true";
+   button.setAttribute("aria-pressed", String(details));
+   button.textContent = details ? t("round.ratio", {
+      sum : GameState.bids[round][player], cards : GameState.takes[round][player]
+   }) : GameState.scores[round][player];
+}
+
+const actions = {
+   overview : () => showScreen("overviewScreen"),
+   newGame : () => startSetup(),
+   rules : () => showScreen("gameRulesScreen"),
+   settings : () => {
+      renderSettings();
+      showScreen("settingsScreen");
+   },
+   back,
+   storePlayers,
+   storeBids,
+   storeTakesToBids : () => storeTakes(true),
+   storeTakesToScores : () => storeTakes(false),
+   continue : () => enterBids(),
+   selection,
+   toggleScore,
+   applySettings,
+   clear : () => {
+      clearAppStorage();
+      Object.assign(preferences, defaultSettings());
+      resetGameState();
+      showScreen("overviewScreen");
+   }
+};
+
+export function bindEvents() {
+   const app = byId("app");
+   if (app.dataset.eventsBound) {
+      return;
+   }
+
+   function safely(callback) { try { callback(); } catch (error) { handleError(error); } }
+
+   app.addEventListener("click", event => {
+      const trigger = event.target.closest("[data-action]");
+      if (! trigger || ! app.contains(trigger)) {
+         return;
+      }
+      event.preventDefault();
+      const action = actions[trigger.dataset.action];
+      if (action) {
+         safely(() => action(trigger));
+      }
+   });
+   app.addEventListener("submit", event => {
+      event.preventDefault();
+      const action = actions[event.target.dataset.submitAction];
+      if (action) {
+         safely(() => action());
+      }
+   });
+   app.addEventListener("input", event => {
+      if (event.target.matches("[data-player-input]")) {
+         safely(() => updateSetup());
+      }
+   });
+   app.addEventListener("change", event => safely(() => {
+      if (event.target.matches("[data-player-input], [data-dealer]")) {
+         updateSetup();
+      }
+      if (event.target.matches("[data-trump]") && GameState.phase === "bid") {
+         GameState.spadeTrump[GameState.currentRound] = GameState.rules.spadeDouble &&
+            ! isMiddleRound(GameState) && byId(
+               "spadeRadioButton").checked;
+         saveGameState();
+      }
+   }));
+   app.dataset.eventsBound = "true";
+}

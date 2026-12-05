@@ -1,284 +1,240 @@
-// STORAGE UTILITIES
-// ============================================================================
+import {
+   defaultSettings, freshGameState, GameState, preferences, SETTING_DEFINITIONS, validateSettings
+} from "./core-state.js";
+import {
+   cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
+} from "./core-utils.js";
 
-/**
- * Check if localStorage is available
- */
-function isStorageAvailable(type = "localStorage") {
-   const storage = window[type];
+export const STORAGE_KEYS = Object.freeze({
+   game : "justBoerenbridge.currentGame",
+   settings : "justBoerenbridge.settings"
+});
+export const SCHEMA_VERSION = 2;
+let report = () => {};
+const warnings = new Set();
 
-   try {
-      const testKey = "__storage_test__";
-      storage.setItem(testKey, testKey);
-      storage.removeItem(testKey);
-      return true;
-   } catch (e) {
-      if (! (e instanceof DOMException)) {
-         return false;
-      }
+export function setStorageReporter(callback) { report = callback; }
 
-      const isQuotaError = e.name === "QuotaExceededError" ||
-                           e.name === "NS_ERROR_DOM_QUOTA_REACHED";
-      return isQuotaError && storage && storage.length !== 0;
+function warn(key, error) {
+   console.error(key, error);
+   if (! warnings.has(key)) {
+      warnings.add(key);
+      report(key);
    }
 }
 
-// Storage flag to avoid repeated warnings
-const StorageConfig = {
-   available    : isStorageAvailable(),
-   warningShown : false
-};
-
-const GameStateStorage = {
-   key     : "justBoerenbridge.currentGame",
-   version : 1
-};
-
-/**
- * Store item in localStorage with error handling
- */
-function storeLocal(itemName, itemData) {
-   if (! StorageConfig.available) {
-      if (! StorageConfig.warningShown) {
-         alert("No local storage available! Changes will not be saved!");
-         StorageConfig.warningShown = true;
-      }
-      return false;
-   }
-
-   try {
-      window.localStorage.setItem(itemName, itemData);
-      return true;
-   } catch (e) {
-      alert(`storeLocal: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Retrieve item from localStorage
- */
-function getLocal(itemName) {
-   if (! StorageConfig.available) {
-      return null;
-   }
-
-   try {
-      return window.localStorage.getItem(itemName);
-   } catch (e) {
-      alert(`getLocal: ${ e.message }`);
+function read(key) {
+   try { return window.localStorage.getItem(key); } catch (error) {
+      warn("storage.unavailable",
+         error);
       return null;
    }
 }
 
-/**
- * Clear all localStorage
- */
-function clearLocal() {
+function store(key, value) {
    try {
-      if (StorageConfig.available) {
-         window.localStorage.clear();
-      } else {
-         alert("Cookies niet beschikbaar, kan ze niet verwijderen!");
-      }
+      window.localStorage.setItem(key, JSON.stringify(value));
       return true;
-   } catch (e) {
-      alert(`clearLocal: ${ e.message }`);
+   } catch (error) {
+      warn("storage.failed", error);
       return false;
    }
 }
 
-function removeLocal(itemName) {
-   if (! StorageConfig.available) {
-      return false;
-   }
-
+function remove(key) {
    try {
-      window.localStorage.removeItem(itemName);
+      window.localStorage.removeItem(key);
       return true;
-   } catch (e) {
-      alert(`removeLocal: ${ e.message }`);
+   } catch (error) {
+      warn("storage.unavailable", error);
       return false;
    }
 }
 
-function captureSettingsValues() {
-   const values = {};
-   for (const key in settings) {
-      if (settings.hasOwnProperty(key) && settings[key] && Object.prototype.hasOwnProperty.call(
-         settings[key],
-         "value"))
-      {
-         values[key] = settings[key].value;
+export function loadSettings() {
+   const defaults = defaultSettings();
+   try {
+      const raw = read(STORAGE_KEYS.settings);
+      if (raw) {
+         const saved = JSON.parse(raw);
+         if (saved.version !== SCHEMA_VERSION || validateSettings(saved.values)) {
+            throw new Error("Invalid settings");
+         }
+         Object.assign(preferences,
+            Object.fromEntries(Object.keys(defaults)
+               .map(key => [key, saved.values[key]])));
+         return;
       }
+      // Legacy storage contained entire setting definitions; import ONLY their values.
+      const migrated = { ...defaults };
+      let found = false;
+      for (const key of Object.keys(defaults)) {
+         const old = read(key);
+         if (old !== null) {
+            migrated[key] = JSON.parse(old).value;
+            found = true;
+         }
+      }
+      if (found && ! validateSettings(migrated)) {
+         Object.assign(preferences, migrated);
+         if (saveSettings()) {
+            Object.keys(defaults).forEach(remove);
+         }
+      }
+   } catch (error) {
+      console.error("Settings rejected", error);
+      Object.assign(preferences, defaults);
    }
-   return values;
 }
 
-function applySettingsValues(values) {
-   if (! values || typeof values !== "object") {
-      return false;
-   }
-
-   for (const key in values) {
-      if (settings.hasOwnProperty(key) && settings[key]) {
-         settings[key].value = values[key];
-      }
-   }
-
-   return true;
+export function saveSettings() {
+   return store(STORAGE_KEYS.settings, { version : SCHEMA_VERSION, values : preferences });
 }
 
-function captureGameState(phase) {
-   return {
-      version  : GameStateStorage.version,
-      phase,
-      settings : captureSettingsValues(),
-      state    : {
-         bids               : GameState.bids,
-         currentBids        : GameState.currentBids,
-         currentDealerIndex : GameState.currentDealerIndex,
-         currentRound       : GameState.currentRound,
-         currentTakes       : GameState.currentTakes,
-         jsonFileName       : GameState.jsonFileName,
-         maxCardsThisGame   : GameState.maxCardsThisGame,
-         maxRounds          : GameState.maxRounds,
-         players            : GameState.players,
-         scores             : GameState.scores,
-         spadeTrump         : GameState.spadeTrump,
-         takes              : GameState.takes
-      }
+export function captureGameState() {
+   // Copy through JSON: a snapshot must not retain references to mutable arrays.
+   return JSON.parse(JSON.stringify({
+      version : SCHEMA_VERSION, phase : GameState.phase,
+      settings : GameState.rules || preferences, state : GameState
+   }));
+}
+
+export function saveGameState() {
+   return GameState.players.length > 0 ? store(STORAGE_KEYS.game, captureGameState()) : false;
+}
+
+export function clearSavedGameState() { return remove(STORAGE_KEYS.game); }
+
+export function clearAppStorage() {
+   // Deliberately leave unrelated applications' localStorage entries alone.
+   return [STORAGE_KEYS.game, STORAGE_KEYS.settings, ...Object.keys(SETTING_DEFINITIONS)]
+      .map(remove).every(Boolean);
+}
+
+export function validateSnapshot(snapshot) {
+   if (! snapshot || ! [1, SCHEMA_VERSION].includes(snapshot.version)) {
+      throw new Error(
+         "Unsupported snapshot version");
+   }
+   const phase = snapshot.phase;
+   if (! ["newGame", "bid", "take", "score"].includes(phase)) {
+      throw new Error("Invalid phase");
+   }
+   const source = snapshot.state;
+   const rules = source?.rules || snapshot.settings;
+   if (! source || validateSettings(rules)) {
+      throw new Error("Invalid rules");
+   }
+   const players = source.players;
+   if (! Array.isArray(players) || ! players.length || players.length > rules.maxPlayers ||
+      players.some(name => typeof name !== "string" || ! name.trim() || name !== name.trim()) ||
+      new Set(players).size !== players.length) {
+      throw new Error("Invalid players");
+   }
+   const count = players.length;
+   if (! Number.isInteger(source.currentDealerIndex) || source.currentDealerIndex < 0 ||
+      source.currentDealerIndex >= count) {
+      throw new Error("Invalid dealer");
+   }
+   const state = {
+      ...freshGameState(), phase, players : [...players],
+      currentDealerIndex : source.currentDealerIndex,
+      rules : Object.fromEntries(Object.keys(defaultSettings())
+         .map(key => [key,
+            rules[key]])),
+      createdAt : typeof source.createdAt === "string" && Number.isFinite(
+         Date.parse(source.createdAt))
+         ? source.createdAt : new Date().toISOString(),
+      jsonFileName : typeof source.jsonFileName === "string"
+         ? source.jsonFileName
+         : ""
    };
-}
-
-function saveGameState(phase) {
-   try {
-      if (! StorageConfig.available || GameState.players.length === 0) {
-         return false;
-      }
-
-      return storeLocal(GameStateStorage.key, JSON.stringify(captureGameState(phase)));
-   } catch (e) {
-      alert(`saveGameState: ${ e.message }`);
-      return false;
+   if (phase === "newGame") {
+      state.rules = null;
+      return state;
    }
+   if (count < rules.minPlayers) {
+      throw new Error("Too few players");
+   }
+   const maximum = maxCardsForPlayers(count, rules.maxCardsPossible);
+   const rounds = roundCount(maximum, rules.roundWithoutTrump);
+   if (source.maxCardsThisGame !== maximum || source.maxRounds !== rounds ||
+      ! Number.isInteger(source.currentRound) || source.currentRound < 1 ||
+      source.currentRound > rounds + (phase === "score" ? 1 : 0) ||
+      (phase === "score" && source.currentRound < 2)) {
+      throw new Error("Invalid round bounds");
+   }
+   Object.assign(state, {
+      maxCardsThisGame : maximum, maxRounds : rounds,
+      currentRound : source.currentRound, scores : { 0 : Array(count).fill(0) }
+   });
+
+   function selections(values, cards, required, selectionPhase) {
+      if (! Array.isArray(values) || values.length > count) {
+         throw new Error("Invalid selections");
+      }
+      const clean = Array.from(values, value => {
+         if (value == null && ! required) {
+            return null;
+         }
+         if (! Number.isInteger(value) || value < 0 || value > cards) {
+            throw new Error(
+               "Invalid selection");
+         }
+         return value;
+      });
+      if (required && ! selectionStatus(clean, count, cards, selectionPhase).valid) {
+         throw new Error(
+            "Incomplete round");
+      }
+      return clean;
+   }
+
+   for (let round = 1; round <= Math.min(state.currentRound, rounds); round++) {
+      const completed = round < state.currentRound;
+      const committedBid = completed || (phase === "take" && round === state.currentRound);
+      const cards = cardsInRound(round, maximum, rules.roundWithoutTrump);
+      const trump = source.spadeTrump?.[round];
+      if (trump !== undefined && typeof trump !== "boolean") {
+         throw new Error("Invalid trump");
+      }
+      if (committedBid && typeof trump !== "boolean") {
+         throw new Error("Missing trump");
+      }
+      if (trump === true && (! rules.spadeDouble || isMiddleRound(state, round))) {
+         throw new Error(
+            "Unexpected trump");
+      }
+      if (typeof trump === "boolean") {
+         state.spadeTrump[round] = trump;
+      }
+      if (committedBid) {
+         state.bids[round] = selections(source.bids?.[round], cards, true, "bid");
+      }
+      if (completed) {
+         state.takes[round] = selections(source.takes?.[round], cards, true, "take");
+         state.scores[round] =
+            scoreRound(state.bids[round], state.takes[round], rules.spadeDouble && trump);
+      }
+   }
+   if (phase !== "score") {
+      const cards = cardsInRound(state.currentRound, maximum, rules.roundWithoutTrump);
+      state.currentBids = phase === "take" ? [...state.bids[state.currentRound]]
+         : selections(source.currentBids, cards, false, "bid");
+      state.currentTakes =
+         phase === "take" ? selections(source.currentTakes, cards, false, "take") : [];
+   }
+   return state;
 }
 
-function clearSavedGameState() {
-   return removeLocal(GameStateStorage.key);
-}
-
-function readGameState() {
-   try {
-      const rawGameState = getLocal(GameStateStorage.key);
-      if (! rawGameState) {
-         return null;
-      }
-
-      const snapshot = JSON.parse(rawGameState);
-      const isValidSnapshot = snapshot &&
-                              snapshot.version === GameStateStorage.version &&
-                              snapshot.phase &&
-                              snapshot.state &&
-                              Array.isArray(snapshot.state.players) &&
-                              snapshot.state.players.length > 0;
-
-      if (! isValidSnapshot) {
-         clearSavedGameState();
-         return null;
-      }
-
-      return snapshot;
-   } catch (e) {
-      clearSavedGameState();
+export function readGameState() {
+   const raw = read(STORAGE_KEYS.game);
+   if (! raw) {
+      return null;
+   }
+   try { return validateSnapshot(JSON.parse(raw)); } catch (error) {
+      warn("storage.invalid", error);
+      // Keep the original value available for manual recovery; do not overwrite it on startup.
       return null;
    }
 }
-
-function refreshSavedGameStateSettings() {
-   const savedGame = readGameState();
-   if (! savedGame) {
-      return false;
-   }
-
-   savedGame.settings = captureSettingsValues();
-   return storeLocal(GameStateStorage.key, JSON.stringify(savedGame));
-}
-
-function restoreGameState(snapshot) {
-   try {
-      if (! snapshot) {
-         return false;
-      }
-
-      settings = new Settings();
-      loadSettings();
-      applySettingsValues(snapshot.settings);
-
-      GameState.reset();
-      Object.assign(GameState, snapshot.state);
-
-      if (snapshot.phase === "bid") {
-         return toBids(true);
-      }
-      if (snapshot.phase === "newGame") {
-         return toNewGame(true);
-      }
-      if (snapshot.phase === "take") {
-         return toTakes(true);
-      }
-      if (snapshot.phase === "score") {
-         return toScores();
-      }
-
-      clearSavedGameState();
-      return false;
-   } catch (e) {
-      alert(`restoreGameState: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Load settings from localStorage
- */
-function loadSettings() {
-   try {
-      for (const key in settings) {
-         if (! settings.hasOwnProperty(key)) {
-            continue;
-         }
-
-         const keyValue = getLocal(key);
-         if (keyValue) {
-            settings[key] = JSON.parse(keyValue);
-         }
-      }
-      return true;
-   } catch (e) {
-      alert(`loadSettings: ${ e.message }`);
-      return false;
-   }
-}
-
-/**
- * Save settings to localStorage
- */
-function saveSettings() {
-   try {
-      for (const key in settings) {
-         if (! settings.hasOwnProperty(key) || ! settings[key]) {
-            continue;
-         }
-         storeLocal(key, JSON.stringify(settings[key]));
-      }
-      refreshSavedGameStateSettings();
-      return true;
-   } catch (e) {
-      alert(`saveSettings: ${ e.message }`);
-      return false;
-   }
-}
-
-// ============================================================================
-// DOM UTILITIES

@@ -1,0 +1,148 @@
+# UI catalogue: flat dotted keys. Double-quoted strings or >-/|- blocks only.
+# Keep placeholders such as {name} unchanged. See README.md for the supported subset.
+
+meta.language: "nl-NL"
+meta.title: "justBoerenbridgeJS"
+
+common.back: "Terug"
+common.overview: "Overzicht"
+common.on: "Aan"
+common.off: "Uit"
+common.notApplicable: "NVT"
+common.spade: "♠"
+
+actions.newGame: "Nieuw spel"
+actions.rules: "Regels & telling"
+actions.settings: "Instellingen"
+actions.start: "Start 1e ronde"
+actions.continue: "Verder spelen"
+actions.toBids: "Naar Bieden"
+actions.toTakes: "Naar Halen"
+actions.toScores: "Naar Score"
+actions.toOverview: "Terug naar overzicht"
+actions.saveSettings: "Opslaan en terug naar overzicht"
+actions.clear: "Verwijder opgeslagen gegevens"
+
+overview.title: "Welkom bij Boerenbridge!"
+
+settings.title: "Instellingen"
+settings.heading: "Instelling:"
+
+rules.title: "Spelregels & telling"
+
+scores.title: "Stand"
+
+bid.title: "Bieden"
+
+take.title: "Halen"
+
+newGame.title: "Nieuw spel"
+
+settings.roundWithoutTrump: "Middelste ronde zonder troef"
+settings.spadeDouble: "Schoppen telt dubbel"
+settings.dealerLast: "Deler onderaan bij bieden/halen"
+settings.minPlayers: "Minimum aantal spelers mogelijk"
+settings.maxPlayers: "Maximum aantal spelers mogelijk"
+settings.maxCardsPossible: "Maximum aantal kaarten mogelijk"
+
+players.default: "Speler {number}"
+players.placeholder: "Kies een speler of typ een naam"
+players.firstDealer: "Eerste deler"
+players.names: "Namen spelers"
+
+table.players: "Spelers"
+table.scores: "Scores"
+table.bid: "Bieden"
+table.bidPast: "Geboden"
+table.take: "Gehaald"
+table.round: "Ronde"
+table.cards: "Kaarten"
+table.dealer: "{name}*"
+
+round.bid.one: "{round}e ronde, {dealer} deelt {count} kaart"
+round.bid.other: "{round}e ronde, {dealer} deelt {count} kaarten"
+round.take.one: "{round}e ronde, {dealer} deelde {count} kaart"
+round.take.other: "{round}e ronde, {dealer} deelde {count} kaarten"
+round.noTrump: "Deze ronde is er geen troef!"
+round.spades: "Schoppenrondje!"
+round.normal: "Normale ronde"
+round.spadeLabel: "♠ troef"
+round.otherTrump: "Andere troef"
+round.totalBid: "Totaal geboden"
+round.totalTake: "Totaal gehaald"
+round.ratio: "{sum} / {cards}"
+
+scores.date: "Spel van {date}"
+
+validation.players: "Te weinig spelers ingevoerd!"
+validation.duplicates: "Dubbele namen zijn niet toegestaan!"
+validation.dealer: "Geen (valide) beginspeler aangeklikt!"
+validation.bidSum: "Aantal geboden slagen mag niet gelijk zijn aan aantal te halen slagen!"
+validation.takeSum: "Aantal gehaalde slagen is ongelijk aan aantal te halen slagen!"
+validation.bids: "Nog niet iedereen heeft geboden!"
+validation.takes: "Nog niet alle gehaalde slagen zijn ingevoerd!"
+validation.trump: "Je moet aangeven welke kleur troef is!"
+validation.range: "{setting} moet een geheel getal tussen {min} en {max} zijn."
+validation.playerRange: "Het maximum aantal spelers mag niet kleiner zijn dan het minimum."
+
+storage.unavailable: "Lokale opslag is niet beschikbaar. Wijzigingen worden niet opgeslagen."
+storage.failed: "Het spel kon niet lokaal worden opgeslagen."
+storage.invalid: "Het opgeslagen spel is ongeldig en kon niet worden hersteld."
+
+errors.unexpected: "Er is een onverwachte fout opgetreden. Probeer de pagina opnieuw te laden."
+
+debug.maxCards: "Max kaarten:"
+
+accessibility.bid: "{name}: {number} slagen bieden"
+accessibility.take: "{name}: {number} slagen gehaald"
+accessibility.dealer: "{name} is de eerste deler"
+accessibility.player: "Naam van speler {number}"
+accessibility.score: "Ronde {round}, {name}: wissel tussen score en geboden/gehaald"
+
+rules.introTitle: "Korte speluitleg"
+rules.scoreTitle: "Puntentelling"
+rules.goodTitle: "Goed"
+rules.badTitle: "Fout"
+rules.spadeTitle: "Schoppen troef?"
+rules.spade: "Dan worden alle behaalde of verloren punten verdubbeld!"
+rules.paragraph1: >-
+  Het doel van het spel is te voorspellen hoeveel slagen men in een bepaalde spelronde kan
+  behalen. Elke spelronde begint met het uitdelen van een gegeven hoeveelheid kaarten aan
+  iedere speler.
+rules.paragraph2: >-
+  Iedere speler geeft aan hoeveel slagen hij of zij denkt te gaan winnen, te beginnen bij de
+  speler links van de deler. De hoogste bieder bepaalt de troef. De persoon die als laatst
+  moet zeggen hoeveel slagen hij haalt (de gever dus), mag niet het aantal slagen zeggen die
+  de som zou doen uitkomen (voorbeeld: in ronde 7 krijgt ieder 7 kaarten. Speler 1 zegt dat
+  hij geen slagen haalt, speler 2 zegt drie slagen en speler 3 zegt twee slagen. Speler 4, die
+  laatst zit, mag dus niet zeggen dat hij twee slagen gaat halen, want 0+3+2+2=7).
+rules.paragraph3: >-
+  In de eerste spelronde wordt er één kaart uitgedeeld aan iedere speler. In de tweede ronde
+  worden twee kaarten uitgedeeld aan iedere speler, in de derde spelronde drie, enzovoort. Dit
+  gaat door totdat er net voldoende kaarten zijn om het spel te laten doorgaan (bijvoorbeeld
+  met vijf spelers is het maximaal aantal uitgedeelde kaarten per speler gelijk aan 10). Na de
+  spelronde met het maximale aantal kaarten wordt er in de volgende spelronden terug
+  afgebouwd, tot de laatste ronde met één kaart per speler. De speler met het hoogste aantal
+  punten na de laatste ronde wint het spel.
+rules.paragraph4: >-
+  De spelrichting is met de wijzers van de klok mee. Een speler is verplicht kleur te
+  bekennen, maar niet verplicht om een troef te spelen als hij de gevraagde kleur niet heeft.
+rules.paragraph5: "Optie:"
+rules.paragraph6: >-
+  Een extra tussenronde: Na de 10e ronde bij boerenbridge kan je nog een ronde spelen met 10
+  kaarten zonder troef. Daarna volgt nogmaals een ronde met 10 kaarten maar dan weer met
+  troef. Vervolgens wordt weer afgeteld naar 1 kaart.
+rules.good: >-
+  Heb je na het einde van een ronde de juiste voorspelling, dan krijg je 10 punten. Voor
+  iedere slag die je hebt gewonnen krijg je 3 punten extra.
+rules.bad: >-
+  Zit je voorspelling ernaast, dan heb je 3 minpunten per kaart die je er naast zat. Was je
+  voorspelling dat je 4 slagen zou winnen, maar heb je er maar 2? Dan heb je (4 - 2 ) x 3 = 6
+  minpunten.
+
+overview.paragraph1: >-
+  Deze app is ontwikkeld door Aad Klaver en Simon Klaver en is bedoeld om scores voor Boerenbridge in bij te houden. Onder deze tekst kunt u
+  kiezen of u een nieuw spel wil starten of eerst even de regels wil lezen.
+overview.paragraph2: "Voordat u begint, wil ik wel nog even een paar woorden zeggen. En dit zijn ze: Domkop! Blubber! Kleinood! Kriel! Dank u."
+
+settings.optionLabel: "{setting}: {value}"
