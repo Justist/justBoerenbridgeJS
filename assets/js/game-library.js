@@ -33,9 +33,10 @@ export function renderLibrary() {
                { date : new Date(record.updatedAt).toLocaleString(t("meta.language")), description })
          }),
          ...(record.unsaved ? [createNode("p", { text : t("storage.unsaved") })] : []),
-         ...(! active && state.phase !== "newGame" ? [createNode("p", {
-            text : state.players.map((name, i) => t("library.score", { name, score : totalScores(state)[i] })).join(
-               "; ")
+         ...(state.phase !== "newGame" ? [createNode("p", {
+            text : state.players.map((name, i) => t("library.score", {
+               name, score : totalScores(state)[i]
+            })).join("; ")
          })] : []),
          buttonGroup(undefined,
             [button(active ? "library.resume" : "library.view", "resume", undefined, { "data-id" : record.id }),
