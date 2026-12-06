@@ -8,9 +8,47 @@
 .vertCenter { vertical-align : middle; }
 
 .screen-content {
-   width         : 900px; max-width : 100%; margin : 0 auto; padding : var(--space-24);
-   border-radius : var(--radius-lg); background : var(--color-surface);
+   width         : min(900px, 100%);
+   max-width     : 100%;
+   margin        : 0 auto;
+   padding       : var(--space-24);
+   border        : 1px solid var(--color-card-border);
+   border-radius : var(--radius-lg);
+   background    : var(--color-surface);
    box-shadow    : var(--shadow-sm);
+}
+
+#startupError {
+   width         : min(42rem, calc(100% - 2 * var(--space-16)));
+   margin        : var(--space-32) auto;
+   padding       : var(--space-24);
+   color         : var(--color-text);
+   border        : 1px solid rgba(var(--color-error-rgb), 0.35);
+   border-radius : var(--radius-lg);
+   background    : rgba(var(--color-error-rgb), 0.08);
+}
+
+#startupError h1 {
+   margin-bottom : var(--space-16);
+   color         : var(--color-error);
+}
+
+#startupError a {
+   display       : inline-block;
+   margin-top    : var(--space-8);
+   padding       : var(--space-8) var(--space-16);
+   border-radius : var(--radius-base);
+   background    : var(--color-primary);
+   color         : var(--color-btn-primary-text);
+}
+
+#startupError a:hover {
+   background : var(--color-primary-hover);
+}
+
+#startupError a:focus-visible {
+   outline        : var(--focus-outline);
+   outline-offset : 2px;
 }
 
 .button-group, .trump-options {
@@ -45,12 +83,36 @@
 
 #notification { margin : var(--space-16); }
 
-#loading { display : block; margin : 3rem auto; }
+#loading {
+   display : block;
+   width   : min(12rem, calc(100% - 2 * var(--space-32)));
+   margin  : 3rem auto;
+}
 
-#loading.startup-failed { accent-color : var(--color-error); }
+#loading.startup-failed {
+   accent-color : var(--color-error);
+}
+
+@media (prefers-reduced-motion : reduce) {
+   *,
+   *::before,
+   *::after {
+      scroll-behavior : auto !important;
+      transition      : none !important;
+      animation       : none !important;
+   }
+}
 
 @media (max-width : 480px) {
-   .screen-content { padding : var(--space-12); }
+   .screen-content {
+      padding       : var(--space-12);
+      border-radius : var(--radius-base);
+   }
+
+   #startupError {
+      width   : calc(100% - 2 * var(--space-8));
+      padding : var(--space-16);
+   }
 
    .button-group { align-items : stretch; }
 

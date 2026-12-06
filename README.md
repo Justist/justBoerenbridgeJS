@@ -26,8 +26,10 @@ npm run test:e2e:install
 
 ## Run tests
 
-```bash
-npm run test:e2e
+```sh
+npm test                    # Node unit tests, then browser tests
+npm run test:unit            # Node tests only, no installed dependencies required
+npm run test:e2e             # Browser tests only
 npm run test:e2e:firefox
 npm run test:e2e:webkit
 npm run test:e2e:ci
