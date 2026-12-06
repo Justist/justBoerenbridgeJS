@@ -1,0 +1,8 @@
+.game-entry { margin : var(--space-16, 16px) 0; padding : var(--space-16, 16px); }
+
+#saveStatus, #startupError { margin : 1rem; padding : 1rem; }
+
+#saveStatus button { margin : .25rem; }
+
+/* Preserve the existing light theme; do not override OS accessibility forced colours. */
+:root { color-scheme : only light; }

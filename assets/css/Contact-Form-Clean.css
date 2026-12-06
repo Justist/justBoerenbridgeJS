@@ -240,7 +240,6 @@
    --color-border-secondary  : rgba(var(--color-gray-400-rgb), 0.2);
    --color-select-caret      : rgba(var(--color-gray-200-rgb), 0.8);
 
-
    /* RGB versions for dark mode */
    --color-success-rgb       : var(--color-teal-300-rgb);
    --color-error-rgb         : var(--color-red-400-rgb);
@@ -734,11 +733,6 @@ select.form-control {
 /* Dark mode specifics */
 [data-color-scheme="dark"] .btn--outline {
    border : 1px solid var(--color-border-secondary);
-}
-
-@font-face {
-   font-family : "FKGroteskNeue";
-   src         : url("https://r2cdn.perplexity.ai/fonts/FKGroteskNeue.woff2") format("woff2");
 }
 
 /* END PERPLEXITY DESIGN SYSTEM */

@@ -1,29 +1,31 @@
 <!DOCTYPE html>
-<html lang="nl_NL">
-
+<html lang="nl-NL" data-color-scheme="light">
 <head>
    <meta charset="utf-8">
-   <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-   <title>justBoerenbridgeJS</title>
+   <meta name="color-scheme" content="light">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title></title>
    <link rel="stylesheet" href="assets/bootstrap/css/bootstrap.min.css">
    <link rel="stylesheet" href="assets/css/Contact-Form-Clean.css">
    <link rel="stylesheet" href="assets/css/styles.css">
+   <link rel="stylesheet" href="assets/css/library.css">
+   <script type="module" src="assets/js/app-bootstrap.js"></script>
 </head>
-
 <body>
-   <div id="app"></div>
-
-   <script src="assets/js/jquery.min.js"></script>
-   <script src="assets/bootstrap/js/bootstrap.min.js"></script>
-   <script src="assets/js/core-state.js"></script>
-   <script src="assets/js/core-storage.js"></script>
-   <script src="assets/js/core-utils.js"></script>
-   <script src="assets/js/ui-render.js"></script>
-   <script src="assets/js/game-tables.js"></script>
-   <script src="assets/js/game-flow.js"></script>
-   <script src="assets/js/game-navigation.js"></script>
-   <script src="assets/js/ui-events.js"></script>
-   <script src="assets/js/app-bootstrap.js"></script>
+<progress id="loading" aria-label="Website wordt geladen"></progress>
+<!-- Emergency copy cannot depend on the catalogue whose failure it reports. -->
+<section id="startupError" hidden role="alert" tabindex="-1">
+   <h1>De app kon niet worden gestart</h1>
+   <p>De vertaling kon niet worden geladen of de app kon niet worden geopend. Uw opgeslagen spellen zijn niet verwijderd.</p>
+   <a href="">Opnieuw proberen</a>
+</section>
+<p id="notification" class="alert alert-warning hidden" role="alert"></p>
+<section id="saveStatus" class="alert alert-warning hidden" role="status" aria-live="polite">
+   <p id="saveStatusText"></p>
+   <button id="retrySave" type="button" data-action="retry"></button>
+   <button id="exportUnsaved" type="button" data-action="export"></button>
+   <button id="reloadSaved" type="button" data-action="reloadSaved"></button>
+</section>
+<main id="app"></main>
 </body>
-
 </html>
