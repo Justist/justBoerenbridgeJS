@@ -215,9 +215,7 @@ export function renderAppShell() {
    const scores = screen("scoreboardScreen", "scores.title", [
       createNode("p", { id : "dateTimeScoreBoard", className : "alignCenter" }), responsiveTable("scoreDataTable"),
       buttonGroup("scoreboardToBidButton", [button("actions.continue", "continue")]),
-      buttonGroup("scoreboardToOtherButtons", [button("actions.newGame", "newGame")]),
-      buttonGroup(undefined, [button("library.editPrevious", "editPrevious", "editPreviousRound"),
-         button("library.abandon", "abandon", "abandonGame")])]);
+      buttonGroup("scoreboardToOtherButtons", [button("actions.newGame", "newGame")])]);
    const settings = screen("settingsScreen", "settings.title", [
       createNode("p", { text : t("settings.scopeNote") }),
       createNode("form", { id : "settingsForm", attrs : { novalidate : "", "data-submit-action" : "applySettings" } }, [

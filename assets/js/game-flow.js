@@ -2,7 +2,7 @@ import {
    captureRules, defaultSettings, GameState, preferences, resetGameState, Session, SETTING_DEFINITIONS, validateSettings
 } from "./core-state.js";
 import {
-   beginSession, clearAppStorage, deleteGame, generation, openGame, readRecord, saveGameState, saveSettings,
+   beginSession, clearSettingsStorage, deleteGame, generation, openGame, readRecord, saveGameState, saveSettings,
    STORAGE_KEYS, validateSnapshot
 } from "./core-storage.js";
 import {
@@ -146,8 +146,6 @@ function showScores(focus = true) {
    renderScoreboard();
    show(byId("scoreboardToBidButton"), Session.status === "active");
    show(byId("scoreboardToOtherButtons"), Session.status !== "active");
-   show(byId("editPreviousRound"), Session.status === "active" && GameState.currentRound > 1);
-   show(byId("abandonGame"), Session.status === "active");
    showScreen("scoreboardScreen", focus);
 }
 
@@ -335,23 +333,7 @@ async function storeTakes(continueGame) {
    }
 }
 
-/**
- * Reopen the previous round for editing.
- *
- * @returns {Promise<void>}
- */
-async function editPrevious() {
-   if (! editable() || GameState.currentRound <= 1 || ! confirm(t("library.confirmEdit"))) {
-      return;
-   }
-   GameState.currentRound--;
-   GameState.currentDealerIndex =
-      (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
-   GameState.currentBids = [...GameState.bids[GameState.currentRound]];
-   GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
-   GameState.phase = "take";
-   await commit();
-}
+
 
 /**
  * Navigate back according to the currently displayed game phase.
@@ -379,7 +361,20 @@ async function back() {
       await commit();
    } else if (currentScreen === "takeScreen") {
       await enterBids(true);
-   } else if (currentScreen === "scoreboardScreen" && GameState.phase !== "score") {
+   } else if (currentScreen === "scoreboardScreen" &&
+      (GameState.phase === "score" || GameState.phase === "bid")) {
+      if (GameState.currentRound <= 1 || ! editable()) {
+         showOverview();
+         return;
+      }
+      GameState.currentRound--;
+      GameState.currentDealerIndex =
+         (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
+      GameState.currentBids = [...GameState.bids[GameState.currentRound]];
+      GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
+      GameState.phase = "take";
+      await commit();
+   } else if (currentScreen === "scoreboardScreen") {
       renderCurrentPhase();
    } else {
       showOverview();
@@ -468,7 +463,7 @@ const actions = {
       showScreen("settingsScreen");
    }, back, storePlayers, storeBids,
    storeTakesToBids : () => storeTakes(true), storeTakesToScores : () => storeTakes(false),
-   continue : () => GameState.phase === "score" ? enterBids(false) : renderCurrentPhase(), editPrevious,
+   continue : () => GameState.phase === "score" ? enterBids(false) : renderCurrentPhase(),
    selection, toggleScore, applySettings, resume : button => resume(button.dataset.id),
    export : button => {
       const { id } = button.dataset;
@@ -521,24 +516,15 @@ const actions = {
          notify("storage.conflict");
       }
    },
-   abandon : async () => {
-      if (! editable() || ! confirm(t("library.confirmAbandon"))) {
-         return;
-      }
-      Session.status = "abandoned";
-      await persist();
-      showOverview();
-   },
    import : () => byId("importGame").click(),
    clear : async () => {
       if (! confirm(t("library.confirmClear"))) {
          return;
       }
-      if (await clearAppStorage()) {
+      if (await clearSettingsStorage()) {
          Object.assign(preferences, defaultSettings());
-         resetGameState();
-         Object.assign(Session, { id : null, dirty : false, conflict : false, revision : 0 });
-         showOverview();
+         renderSettings();
+         notify("settings.reset");
       }
    }
 };

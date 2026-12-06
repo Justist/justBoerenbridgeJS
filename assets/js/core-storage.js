@@ -553,24 +553,19 @@ export async function migrateLegacyGame() {
 }
 
 /**
- * Logically clear application-owned storage while preserving unrelated data.
+ * Clear only the saved application settings.
+ *
+ * Saved games and the current game session are preserved.
  *
  * @returns {Promise<boolean>}
  */
-export async function clearAppStorage() {
+export async function clearSettingsStorage() {
    try {
       await withWriteLock(() => {
-         // Logical clear first. Stale tabs retain the old generation and cannot resurrect records.
-         window.localStorage.setItem(STORAGE_KEYS.generation, newId());
-         const storage = window.localStorage, keys = [];
-         for (let i = 0; i < storage.length; i++) {
-            keys.push(storage.key(i));
-         }
-         for (const key of keys) {
-            if (key?.startsWith(STORAGE_KEYS.prefix) || [STORAGE_KEYS.game, STORAGE_KEYS.settings,
-               ...Object.keys(SETTING_DEFINITIONS)].includes(key)) {
-               storage.removeItem(key);
-            }
+         const storage = window.localStorage;
+         storage.removeItem(STORAGE_KEYS.settings);
+         for (const key of Object.keys(SETTING_DEFINITIONS)) {
+            storage.removeItem(key);
          }
       });
       return true;
