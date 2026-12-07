@@ -128,10 +128,10 @@ function screen(id, title, children, back = true) {
    const heading = createNode("h2", { id : `${ id }Heading`, text : t(title), className : "text-center" });
    const navigation = [];
    if (back) {
-      navigation.push(button("common.back", "back"));
+      navigation.push(button("common.back", "back", `${ id }BackButton`));
    }
    if (id !== "overviewScreen") {
-      navigation.push(button("common.overview", "overview"));
+      navigation.push(button("common.overview", "overview", `${ id }OverviewButton`));
    }
    return createNode("section",
       { id, className : "contact-clean hidden", attrs : { "aria-labelledby" : heading.id, tabindex : "-1" } },
@@ -180,9 +180,12 @@ function renderSelection(phase) {
       ...(bid ? [alertBox("spadeTrumpSelectAlert", "validation.trump")] : []),
       alertBox(`${ phase }sEqualAlert`, bid ? "validation.bidSum" : "validation.takeSum"),
       alertBox(`${ phase }sFilledAlert`, bid ? "validation.bids" : "validation.takes"),
-      buttonGroup(`${ phase }ScreenButtonsTable`, bid ? [button("actions.toTakes", "storeBids")] : [
+      buttonGroup(`${ phase }ScreenButtonsTable`, bid ? [
+         button("actions.toTakes", "storeBids", "bidScreenToTakeButton")
+      ] : [
          button("actions.toBids", "storeTakesToBids", "takeScreenToBidsButton"),
-         button("actions.toScores", "storeTakesToScores")])
+         button("actions.toScores", "storeTakesToScores", "takeScreenToScoreButton")
+      ])
    ]);
 }
 
@@ -196,8 +199,12 @@ export function renderAppShell() {
    app.textContent = "";
    const overview = screen("overviewScreen", "overview.title", [
       createNode("p", { text : t("overview.paragraph1") }), createNode("p", { text : t("overview.paragraph2") }),
-      buttonGroup("overviewButtonsTable", [button("actions.newGame", "newGame"), button("actions.rules", "rules"),
-         button("actions.settings", "settings"), button("library.import", "import")]),
+      buttonGroup("overviewButtonsTable", [
+         button("actions.newGame", "newGame", "newGameButton"),
+         button("actions.rules", "rules", "rulesButton"),
+         button("actions.settings", "settings", "settingsButton"),
+         button("library.import", "import", "importButton")
+      ]),
       createNode("input", {
          id : "importGame", className : "hidden",
          attrs : { type : "file", accept : ".json,application/json", "aria-label" : t("library.import") }
@@ -211,18 +218,22 @@ export function renderAppShell() {
          alertBox("notEnoughPlayersAlert", "validation.players"),
          alertBox("doublePlayerNamesAlert", "validation.duplicates"),
          alertBox("noValidDealerAlert", "validation.dealer"),
-         buttonGroup("newGameButtonTable", [button("actions.start", "storePlayers")])])]);
+         buttonGroup("newGameButtonTable", [button("actions.start", "storePlayers", "startGameButton")])])]);
    const scores = screen("scoreboardScreen", "scores.title", [
       createNode("p", { id : "dateTimeScoreBoard", className : "alignCenter" }), responsiveTable("scoreDataTable"),
-      buttonGroup("scoreboardToBidButton", [button("actions.continue", "continue")]),
-      buttonGroup("scoreboardToOtherButtons", [button("actions.newGame", "newGame")])]);
+      buttonGroup("scoreboardToBidButton", [
+         button("actions.continue", "continue", "scoreboardContinueButton")
+      ]),
+      buttonGroup("scoreboardToOtherButtons", [
+         button("actions.newGame", "newGame", "scoreboardNewGameButton")
+      ])]);
    const settings = screen("settingsScreen", "settings.title", [
       createNode("p", { text : t("settings.scopeNote"), className : "settings-scope-note" }),
       createNode("form", { id : "settingsForm", attrs : { novalidate : "", "data-submit-action" : "applySettings" } }, [
          responsiveTable("settingsTable"),
          buttonGroup("settingsButtonsTable", [
             button("actions.saveSettings", "applySettings", "saveSettingsButton"),
-            button("actions.clear", "clear", "clearCookiesButton")
+            button("actions.clear", "clear", "clearSettingsButton")
          ])
       ])
    ], false);

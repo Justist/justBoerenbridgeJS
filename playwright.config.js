@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
+   fullyParallel : true,
+   workers : process.env.CI ? "50%" : undefined,
    testDir : ".",
    testMatch : ["app.spec.js", "tests/improvements.spec.js"],
    timeout: 60_000,

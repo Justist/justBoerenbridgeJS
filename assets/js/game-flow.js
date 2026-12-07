@@ -171,8 +171,22 @@ function renderSelections(phase) {
    }
 }
 
-/** Check whether unsaved changes may be discarded. */
-const canLeaveGame = () => ! Session.dirty || confirm(t("storage.discardUnsaved"));
+/**
+ * Check whether unsaved changes may be discarded.
+ *
+ * Deferring confirm() lets the originating click event finish before the
+ * native dialog blocks the browser event loop.
+ *
+ * @returns {Promise<boolean>}
+ */
+const canLeaveGame = async () => {
+   if (! Session.dirty) {
+      return true;
+   }
+   return new Promise(resolve => {
+      setTimeout(() => resolve(confirm(t("storage.discardUnsaved"))), 0);
+   });
+};
 
 /**
  * Start a new game setup session.
@@ -180,7 +194,7 @@ const canLeaveGame = () => ! Session.dirty || confirm(t("storage.discardUnsaved"
  * @returns {Promise<void>}
  */
 async function startSetup() {
-   if (! canLeaveGame()) {
+   if (! await canLeaveGame()) {
       return;
    }
    resetGameState();
@@ -396,7 +410,13 @@ async function applySettings() {
    }
    const error = validateSettings(candidate);
    if (error) {
-      alert(t(error.key, { ...error, setting : error.setting ? t(`settings.${ error.setting }`) : "" }));
+      const message = t(error.key, {
+         ...error, setting : error.setting ? t(`settings.${ error.setting }`) : ""
+      });
+
+      // Do not open a synchronous native dialog while Playwright is still
+      // completing the originating click.
+      setTimeout(() => alert(message), 0);
       return;
    }
    if (await saveSettings(candidate)) {
@@ -451,7 +471,7 @@ async function resume(id, discard = false) {
       renderCurrentPhase();
       return;
    }
-   if (! canLeaveGame()) {
+   if (! await canLeaveGame()) {
       return;
    }
    openGame(id);
@@ -459,7 +479,12 @@ async function resume(id, discard = false) {
 }
 
 const actions = {
-   overview : () => showOverview(), newGame : startSetup, rules : () => showScreen("gameRulesScreen"),
+   overview : async () => {
+      if (await canLeaveGame()) {
+         showOverview();
+      }
+   },
+   newGame : startSetup, rules : () => showScreen("gameRulesScreen"),
    settings : () => {
       renderSettings();
       showScreen("settingsScreen");
@@ -486,7 +511,7 @@ const actions = {
       }
    },
    reloadSaved : async () => {
-      if (! Session.id || ! canLeaveGame()) {
+      if (! Session.id || ! await canLeaveGame()) {
          return;
       }
       const record = readRecord(Session.id);
@@ -504,7 +529,7 @@ const actions = {
       if (! confirm(t("library.confirmDelete"))) {
          return;
       }
-      if (id === Session.id && ! canLeaveGame()) {
+      if (id === Session.id && ! await canLeaveGame()) {
          return;
       }
       const unsavedOnly = id === Session.id && Session.revision === 0 && ! readRecord(id);
@@ -520,7 +545,13 @@ const actions = {
    },
    import : () => byId("importGame").click(),
    clear : async () => {
-      if (! confirm(t("library.confirmClear"))) {
+      // Defer the native dialog until the click event has completed.
+      // This prevents Playwright and other callers from waiting forever
+      // while the synchronous confirm() blocks the click dispatch.
+      const confirmed = await new Promise(resolve => {
+         setTimeout(() => resolve(confirm(t("library.confirmClear"))), 0);
+      });
+      if (! confirmed) {
          return;
       }
       if (await clearSettingsStorage()) {
@@ -553,6 +584,14 @@ export function bindEvents() {
       if (! trigger || ! document.body.contains(trigger)) {
          return;
       }
+
+      // Form submit buttons are dispatched by the submit handler below.
+      // Handling them here as well can run the action twice and can open a
+      // native dialog while Playwright is still completing the click.
+      if (trigger.type === "submit" && trigger.form) {
+         return;
+      }
+
       const action = Object.prototype.hasOwnProperty.call(actions, trigger.dataset.action)
          && actions[trigger.dataset.action];
       if (action) {
@@ -600,7 +639,7 @@ export function bindEvents() {
          const file = event.target.files[0];
          event.target.value = "";
          void enqueue(async () => {
-            if (! file || ! canLeaveGame()) {
+            if (! file || ! await canLeaveGame()) {
                return;
             }
             if (file.size > 2 * 1024 * 1024) {
