@@ -217,11 +217,13 @@ export function renderAppShell() {
       buttonGroup("scoreboardToBidButton", [button("actions.continue", "continue")]),
       buttonGroup("scoreboardToOtherButtons", [button("actions.newGame", "newGame")])]);
    const settings = screen("settingsScreen", "settings.title", [
-      createNode("p", { text : t("settings.scopeNote") }),
+      createNode("p", { text : t("settings.scopeNote"), className : "settings-scope-note" }),
       createNode("form", { id : "settingsForm", attrs : { novalidate : "", "data-submit-action" : "applySettings" } }, [
-         buttonGroup("clearCookiesTable", [button("actions.clear", "clear", "clearCookiesButton")]),
          responsiveTable("settingsTable"),
-         buttonGroup("settingsButtonsTable", [button("actions.saveSettings", "applySettings", "saveSettingsButton")])
+         buttonGroup("settingsButtonsTable", [
+            button("actions.saveSettings", "applySettings", "saveSettingsButton"),
+            button("actions.clear", "clear", "clearCookiesButton")
+         ])
       ])
    ], false);
    app.append(overview, setup, renderSelection("bid"), renderSelection("take"), scores, settings, renderRules(),

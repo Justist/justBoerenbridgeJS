@@ -422,6 +422,12 @@ export async function saveSnapshot(snapshot, expected, status = "active") {
  * @returns {Promise<boolean>}
  */
 export async function saveGameState() {
+   // Een namenformulier is nog geen spel. Bewaar pas zodra de eerste ronde
+   // met voldoende spelers is gestart.
+   if (GameState.phase === "newGame") {
+      Session.dirty = false;
+      return true;
+   }
    Session.dirty = true;
    if (Session.conflict) {
       report("storage.conflict");
@@ -463,7 +469,7 @@ export function listGames() {
          }
          try {
             const record = readRecord(key.slice(STORAGE_KEYS.prefix.length));
-            if (record && ! record.deleted) {
+            if (record && ! record.deleted && record.state.phase !== "newGame") {
                result.push(record);
             }
          } catch (error) { warn("storage.invalid", error); }

@@ -65,6 +65,58 @@
 
 .nameInput { width : 100%; min-width : 10rem; }
 
+.settings-scope-note {
+   white-space : pre-line;
+}
+
+#settingsScreen .screen-content {
+   padding : clamp(var(--space-16), 3vh, var(--space-24));
+}
+
+#settingsScreen h2 {
+   margin-bottom : var(--space-20);
+}
+
+#settingsScreen .settings-scope-note {
+   margin-bottom : var(--space-16);
+}
+
+#settingsScreen #settingsTable {
+   margin-bottom : var(--space-12);
+}
+
+#settingsScreen #settingsTable td,
+#settingsScreen #settingsTable th {
+   padding : var(--space-6) var(--space-8);
+}
+
+#settingsScreen .button-group {
+   margin : var(--space-12) 0;
+}
+
+#settingsScreen .button-group > * {
+   margin : var(--space-6);
+}
+
+#settingsScreen form .btn {
+   margin-top     : var(--space-6);
+   padding-top    : var(--space-10);
+   padding-bottom : var(--space-10);
+}
+
+#settingsScreen #clearCookiesButton {
+   color            : var(--color-surface);
+   background-color : var(--color-error);
+}
+
+#settingsScreen #clearCookiesButton:hover {
+   background-color : rgba(var(--color-error-rgb), 0.9);
+}
+
+#settingsScreen #clearCookiesButton:active {
+   background-color : rgba(var(--color-error-rgb), 0.85);
+}
+
 .table td, .table th { vertical-align : middle; }
 
 .number-choice, .score-choice {

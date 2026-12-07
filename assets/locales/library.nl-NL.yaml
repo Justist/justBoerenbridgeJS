@@ -12,7 +12,9 @@ library.progress: "Ronde {round} van {maximum} — {phase}"
 library.phase.bid: "bieden"
 library.phase.take: "halen"
 library.phase.score: "stand"
-library.description: "{date} — {description}"
+library.created: "Gemaakt: {date}"
+library.lastPlayed: "Laatst gespeeld: {date}"
+library.completed: "Afgerond: {date}"
 library.score: "{name}: {score}"
 library.editPrevious: "Vorige ronde aanpassen"
 library.abandon: "Spel stoppen en archiveren"
@@ -27,7 +29,11 @@ storage.discardUnsaved: "Niet-opgeslagen wijzigingen gaan verloren als u een and
 storage.retry: "Opnieuw opslaan"
 storage.reload: "Opgeslagen versie laden"
 storage.legacyRules: "Een ouder spel is hersteld. Controleer de spelregels: niet alle oorspronkelijke instellingen waren bewaard."
-settings.scopeNote: "Weergave-instellingen gelden direct. Spelregels en spelerlimieten worden vastgelegd bij het maken van een nieuwe spelopzet."
+settings.scopeNote: |-
+  Weergave-instellingen gelden direct in alle spellen.
+  Overige instellingen gelden alleen voor nieuwe spellen.
+  Schuingedrukt tussen haakjes staan de standaardwaarden.
+  Een asterisk (*) achter een instelling betekent dat die is aangepast maar nog niet opgeslagen.
 settings.scope.ui: "Weergave"
 settings.scope.game: "Nieuwe spellen"
 library.archived: "Gestopt spel"

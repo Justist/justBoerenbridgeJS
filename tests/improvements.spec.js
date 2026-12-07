@@ -48,7 +48,7 @@ test("clear preserves unrelated origin data", async ({ page }) => {
    await page.evaluate(() => localStorage.setItem("other-app", "keep"));
    await click(page, "Instellingen");
    page.once("dialog", dialog => dialog.accept());
-   await click(page, "Verwijder opgeslagen gegevens");
+   await click(page, "Zet instellingen terug naar standaard");
    await expect(page.locator("#overviewScreen")).toBeVisible();
    expect(await page.evaluate(() => localStorage.getItem("other-app"))).toBe("keep");
 });

@@ -9,7 +9,9 @@ import {
    cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
 } from "./core-utils.js";
 import { downloadSnapshot, renderLibrary } from "./game-library.js";
-import { renderPlayers, renderScoreboard, renderSelectionTable, renderSettings } from "./game-tables.js";
+import {
+   renderPlayers, renderScoreboard, renderSelectionTable, renderSettings, updateSettingsIndicators
+} from "./game-tables.js";
 import { t } from "./i18n.js";
 import { byId, show } from "./ui-render.js";
 
@@ -566,6 +568,9 @@ export function bindEvents() {
       }
    });
    app.addEventListener("input", event => {
+      if (event.target.closest("#settingsForm")) {
+         updateSettingsIndicators();
+      }
       if (event.target.matches("[data-player-input]") && editable()) {
          Session.changeId++;
          Session.dirty = true;
@@ -574,6 +579,9 @@ export function bindEvents() {
       }
    });
    app.addEventListener("change", event => {
+      if (event.target.closest("#settingsForm")) {
+         updateSettingsIndicators();
+      }
       if (event.target.matches("[data-dealer]") && editable()) {
          Session.changeId++;
          Session.dirty = true;
