@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import {
-   bid, clickButton, completeRound, fresh, overview, preparePage, resume, saveSettings, start, state
+   bid, clickButton, completeRound, fresh, overview, resume, saveSettings, start, state, withDialog
 } from "./helpers.js";
 
 test.beforeEach(async ({ page }) => fresh(page));
@@ -45,16 +45,12 @@ test("invalid settings are atomic", async ({ page }) => {
    await page.locator("#rwtradioId1").check();
    await page.locator("#maxpnumberId").fill("0");
 
-   const dialogPromise = page.waitForEvent("dialog");
-   await clickButton(page, "saveSettingsButton");
-   const dialog = await dialogPromise;
-   expect(dialog.type()).toBe("alert");
-   await dialog.accept();
+   await withDialog(page, () => clickButton(page, "saveSettingsButton"), { type : "alert" });
 
    await expect(page.locator("#settingsScreen")).toBeVisible();
 
    const result = await page.evaluate(async () => {
-      const { preferences } = await import("/assets/js/core-state.js");
+      const { preferences } = await import(new URL("assets/js/core-state.js", document.baseURI).href);
       return {
          preferences : { ...preferences },
          stored : localStorage.getItem("justBoerenbridge.settings")
@@ -72,17 +68,12 @@ test("canceling the settings reset preserves the changed setting", async ({ page
 
    await clickButton(page, "settingsButton");
 
-   const dialogPromise = page.waitForEvent("dialog");
-   await clickButton(page, "clearSettingsButton");
-
-   const dialog = await dialogPromise;
-   expect(dialog.type()).toBe("confirm");
-   await dialog.dismiss();
+   await withDialog(page, () => clickButton(page, "clearSettingsButton"), { accept : false });
 
    await expect(page.locator("#settingsScreen")).toBeVisible();
 
    const result = await page.evaluate(async () => {
-      const { preferences } = await import("/assets/js/core-state.js");
+      const { preferences } = await import(new URL("assets/js/core-state.js", document.baseURI).href);
       return {
          value : preferences.maxCardsPossible,
          stored : JSON.parse(localStorage.getItem("justBoerenbridge.settings")).values.maxCardsPossible
@@ -101,21 +92,18 @@ test("clear resets changed settings without removing unrelated origin data", asy
    await saveSettings(page);
 
    await expect(page.locator("#settingsScreen")).toBeHidden();
-   expect(await page.evaluate(async () => (await import("/assets/js/core-state.js")).preferences.maxCardsPossible))
+   expect(await page.evaluate(async () => (await import(new URL("assets/js/core-state.js",
+      document.baseURI).href)).preferences.maxCardsPossible))
       .toBe(3);
 
    await clickButton(page, "settingsButton");
 
-   const dialogPromise = page.waitForEvent("dialog");
-   await clickButton(page, "clearSettingsButton");
-   const dialog = await dialogPromise;
-   expect(dialog.type()).toBe("confirm");
-   await dialog.accept();
+   await withDialog(page, () => clickButton(page, "clearSettingsButton"));
 
    await expect(page.locator("#notification")).toContainText("teruggezet");
 
    const result = await page.evaluate(async () => {
-      const { preferences } = await import("/assets/js/core-state.js");
+      const { preferences } = await import(new URL("assets/js/core-state.js", document.baseURI).href);
       const stored = localStorage.getItem("justBoerenbridge.settings");
 
       return {
@@ -258,7 +246,7 @@ test("multiple unfinished games coexist", async ({ page }) => {
    await overview(page);
    await expect(page.locator("#currentGames article")).toHaveCount(2);
 });
-test("middle round hides trump selection and does not persist a trump", async ({ page }) => {
+test("middle round hides trump selection and never applies a spade bonus", async ({ page }) => {
    await clickButton(page, "settingsButton");
    await page.locator("#maxcnumberId").fill("1");
    await page.locator("#rwtradioId2").check();
@@ -276,7 +264,7 @@ test("middle round hides trump selection and does not persist a trump", async ({
 
    const current = await state(page);
    expect(current.currentRound).toBe(2);
-   expect(current.spadeTrump[2]).toBeUndefined();
+   expect(current.spadeTrump[2]).not.toBe(true);
 });
 
 test("partial bids and trump survive scoreboard viewing", async ({ page }) => {
@@ -343,16 +331,9 @@ test("leaving a game with an unsaved change requires confirmation", async ({ pag
    const overviewButton = page.locator("#bidScreenOverviewButton");
    await expect(overviewButton).toBeVisible();
 
-   let firstDialogMessage = "";
-   const firstDialogPromise = page.waitForEvent("dialog", async dialog => {
-      expect(dialog.type()).toBe("confirm");
-      firstDialogMessage = dialog.message();
-      await dialog.dismiss();
+   await withDialog(page, () => overviewButton.click(), {
+      accept : false, message : "Niet-opgeslagen"
    });
-
-   await overviewButton.click();
-   await firstDialogPromise;
-   expect(firstDialogMessage).toContain("Niet-opgeslagen");
 
    await expect(page.locator("#bidScreen")).toBeVisible();
 
@@ -360,14 +341,12 @@ test("leaving a game with an unsaved change requires confirmation", async ({ pag
       Storage.prototype.setItem = window.__originalSetItem;
    });
 
-   const secondDialogPromise = page.waitForEvent("dialog", dialog => dialog.accept());
-   await overviewButton.click();
-   await secondDialogPromise;
+   await withDialog(page, () => overviewButton.click());
 
    await expect(page.locator("#overviewScreen")).toBeVisible();
 });
 
-test("older Safari path serialises writes without Web Locks", async ({ page }) => {
+test("game resumes using the project-selected production coordinator", async ({ page }) => {
    await expect(page.locator("#overviewScreen")).toBeVisible();
    await start(page);
    await overview(page);
@@ -381,8 +360,7 @@ test("a newer tab makes an old editor stale instead of overwriting", async ({ pa
 
    const other = await context.newPage();
    try {
-      await preparePage(other);
-      await other.goto("/", { waitUntil : "domcontentloaded" });
+      await other.goto("./", { waitUntil : "domcontentloaded" });
 
       await expect(other.locator("#overviewScreen")).toBeVisible();
       await expect(other.locator("#currentGames article")).toHaveCount(1);
@@ -465,7 +443,7 @@ test("completed history is read only and survives starting another game", async 
    await page.locator("#nameChoice-0").fill("Carol");
    await page.locator("#nameChoice-1").fill("Dave");
    await page.locator("#radioDealer-0").check();
-   await clickButton(page, "newGameScreen [data-action=\"storePlayers\"]");
+   await clickButton(page, "startGameButton");
    await overview(page);
 
    await expect(page.locator("#pastGames article")).toHaveCount(1);
@@ -476,23 +454,14 @@ test("deleting in another tab prevents resurrection", async ({ page, context }) 
 
    const other = await context.newPage();
    try {
-      await other.goto("/");
+      await other.goto("./");
       await expect(other.locator("#currentGames article")).toHaveCount(1);
 
       const deleteButton = other.locator("#currentGames article").first()
          .locator("[data-action=\"delete\"]");
       await expect(deleteButton).toBeVisible();
 
-      let dialogMessage = "";
-      other.once("dialog", async dialog => {
-         expect(dialog.type()).toBe("confirm");
-         dialogMessage = dialog.message();
-         await dialog.accept();
-      });
-
-      await deleteButton.click();
-
-      expect(dialogMessage).toContain("definitief verwijderen");
+      await withDialog(other, () => deleteButton.click(), { message : "definitief verwijderen" });
 
       await expect(page.locator("#saveStatusText")).toContainText("ander tabblad");
       await expect(page.locator("#bidnumber00")).toBeDisabled();

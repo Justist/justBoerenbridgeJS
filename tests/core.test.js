@@ -28,11 +28,27 @@ function memoryStorage() {
 function started() {
    resetGameState();
    beginSession();
+
+   const players = ["Alice", "Bob"];
+   const rules = captureRules();
+   const maximum = maxCardsForPlayers(
+      players.length,
+      rules.maxCardsPossible
+   );
+
    Object.assign(GameState, {
-      phase : "bid", players : ["Alice", "Bob"], rules : captureRules(),
-      currentDealerIndex : 0, currentRound : 1, maxCardsThisGame : 10, maxRounds : 21,
-      createdAt : "2026-01-01T12:00:00.000Z", scores : { 0 : [0, 0] }, spadeTrump : { 0 : false, 1 : false }
+      phase : "bid",
+      players,
+      rules,
+      currentDealerIndex : 0,
+      currentRound : 1,
+      maxCardsThisGame : maximum,
+      maxRounds : roundCount(maximum, rules.roundWithoutTrump),
+      createdAt : "2026-01-01T12:00:00.000Z",
+      scores : { 0 : [0, 0] },
+      spadeTrump : { 0 : false, 1 : false }
    });
+
    return captureGameState();
 }
 
@@ -54,7 +70,10 @@ test.beforeEach(() => {
    Object.assign(preferences, defaultSettings());
    resetGameState();
    Object.assign(Session,
-      { id : null, dirty : false, conflict : false, revision : 0, generation : "initial", status : "active" });
+      {
+         id : null, dirty : false, conflict : false, revision : 0, generation : "initial", status : "active",
+         changeId : 0
+      });
    setStorageReporter(() => {});
    setMessages(catalogue);
 });
@@ -331,12 +350,14 @@ test("a changed storage generation causes a save conflict", async () => {
    await saveGameState();
 
    const expected = { ...Session };
+   const beforeStorage = window.localStorage.getItem(STORAGE_KEYS.prefix + Session.id);
    window.localStorage.setItem(STORAGE_KEYS.generation, "another-tab");
 
    const result = await saveSnapshot(snapshot, expected);
 
    assert.equal(result.conflict, true);
-   assert.equal(readRecord(Session.id).state.players[0], "Alice");
+   assert.equal(readRecord(Session.id), null);
+   assert.equal(window.localStorage.getItem(STORAGE_KEYS.prefix + Session.id), beforeStorage);
 });
 
 test("stale revisions cannot overwrite a more recent move", async () => {
@@ -376,7 +397,11 @@ test("deletion tombstones prevent resurrection", async () => {
    assert.equal(listGames().length, 0);
 });
 test("clearing settings removes only application settings", async () => {
-   const settings = { ...defaultSettings(), maxCardsPossible : 3, dealerLast : true };
+   const settings = {
+      ...defaultSettings(),
+      maxCardsPossible : 3,
+      dealerLast : true
+   };
 
    assert.equal(await saveSettings(settings), true);
    window.localStorage.setItem("unrelated", "keep");
@@ -384,9 +409,20 @@ test("clearing settings removes only application settings", async () => {
    assert.ok(window.localStorage.getItem(STORAGE_KEYS.settings));
    assert.equal(window.localStorage.getItem("maxCardsPossible"), null);
 
-   const snapshot = started();
-   await saveGameState();
+   started();
+
+   assert.equal(
+      await saveGameState(),
+      true,
+      "The fixture game must save successfully before clearing settings"
+   );
+
    const gameId = Session.id;
+   const before = readRecord(gameId);
+
+   assert.ok(before, "The fixture game must exist before clearing settings");
+   assert.equal(before.state.maxCardsThisGame, 3);
+   assert.equal(before.state.maxRounds, 7);
 
    assert.equal(await clearSettingsStorage(), true);
 
@@ -394,7 +430,11 @@ test("clearing settings removes only application settings", async () => {
    assert.equal(window.localStorage.getItem("maxCardsPossible"), null);
    assert.equal(window.localStorage.getItem("dealerLast"), null);
    assert.equal(window.localStorage.getItem("unrelated"), "keep");
-   assert.equal(readRecord(gameId).state.players[0], "Alice");
+
+   const after = readRecord(gameId);
+
+   assert.ok(after, "Clearing settings must preserve the saved game");
+   assert.deepEqual(after, before);
 });
 test("legacy migration keeps the source until the destination write succeeds", async () => {
    const snapshot = started();

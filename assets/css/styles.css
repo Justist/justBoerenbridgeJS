@@ -104,16 +104,16 @@
    padding-bottom : var(--space-10);
 }
 
-#settingsScreen #clearCookiesButton {
+#settingsScreen #clearSettingsButton {
    color            : var(--color-surface);
    background-color : var(--color-error);
 }
 
-#settingsScreen #clearCookiesButton:hover {
+#settingsScreen #clearSettingsButton:hover {
    background-color : rgba(var(--color-error-rgb), 0.9);
 }
 
-#settingsScreen #clearCookiesButton:active {
+#settingsScreen #clearSettingsButton:active {
    background-color : rgba(var(--color-error-rgb), 0.85);
 }
 

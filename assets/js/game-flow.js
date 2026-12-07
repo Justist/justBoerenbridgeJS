@@ -171,22 +171,8 @@ function renderSelections(phase) {
    }
 }
 
-/**
- * Check whether unsaved changes may be discarded.
- *
- * Deferring confirm() lets the originating click event finish before the
- * native dialog blocks the browser event loop.
- *
- * @returns {Promise<boolean>}
- */
-const canLeaveGame = async () => {
-   if (! Session.dirty) {
-      return true;
-   }
-   return new Promise(resolve => {
-      setTimeout(() => resolve(confirm(t("storage.discardUnsaved"))), 0);
-   });
-};
+/** Check whether replacing the current editing context is allowed. */
+const canLeaveGame = () => ! Session.dirty || confirm(t("storage.discardUnsaved"));
 
 /**
  * Start a new game setup session.
@@ -194,7 +180,7 @@ const canLeaveGame = async () => {
  * @returns {Promise<void>}
  */
 async function startSetup() {
-   if (! await canLeaveGame()) {
+   if (! canLeaveGame()) {
       return;
    }
    resetGameState();
@@ -414,9 +400,7 @@ async function applySettings() {
          ...error, setting : error.setting ? t(`settings.${ error.setting }`) : ""
       });
 
-      // Do not open a synchronous native dialog while Playwright is still
-      // completing the originating click.
-      setTimeout(() => alert(message), 0);
+      alert(message);
       return;
    }
    if (await saveSettings(candidate)) {
@@ -471,7 +455,7 @@ async function resume(id, discard = false) {
       renderCurrentPhase();
       return;
    }
-   if (! await canLeaveGame()) {
+   if (! canLeaveGame()) {
       return;
    }
    openGame(id);
@@ -480,7 +464,7 @@ async function resume(id, discard = false) {
 
 const actions = {
    overview : async () => {
-      if (await canLeaveGame()) {
+      if (canLeaveGame()) {
          showOverview();
       }
    },
@@ -511,7 +495,7 @@ const actions = {
       }
    },
    reloadSaved : async () => {
-      if (! Session.id || ! await canLeaveGame()) {
+      if (! Session.id || ! canLeaveGame()) {
          return;
       }
       const record = readRecord(Session.id);
@@ -529,7 +513,7 @@ const actions = {
       if (! confirm(t("library.confirmDelete"))) {
          return;
       }
-      if (id === Session.id && ! await canLeaveGame()) {
+      if (id === Session.id && ! canLeaveGame()) {
          return;
       }
       const unsavedOnly = id === Session.id && Session.revision === 0 && ! readRecord(id);
@@ -545,13 +529,7 @@ const actions = {
    },
    import : () => byId("importGame").click(),
    clear : async () => {
-      // Defer the native dialog until the click event has completed.
-      // This prevents Playwright and other callers from waiting forever
-      // while the synchronous confirm() blocks the click dispatch.
-      const confirmed = await new Promise(resolve => {
-         setTimeout(() => resolve(confirm(t("library.confirmClear"))), 0);
-      });
-      if (! confirmed) {
+      if (! confirm(t("library.confirmClear"))) {
          return;
       }
       if (await clearSettingsStorage()) {
@@ -585,9 +563,8 @@ export function bindEvents() {
          return;
       }
 
-      // Form submit buttons are dispatched by the submit handler below.
-      // Handling them here as well can run the action twice and can open a
-      // native dialog while Playwright is still completing the click.
+      // A submit button belongs to the form's submit handler. Do not dispatch
+      // the same action again through delegated click handling.
       if (trigger.type === "submit" && trigger.form) {
          return;
       }
@@ -639,7 +616,7 @@ export function bindEvents() {
          const file = event.target.files[0];
          event.target.value = "";
          void enqueue(async () => {
-            if (! file || ! await canLeaveGame()) {
+            if (! file || ! canLeaveGame()) {
                return;
             }
             if (file.size > 2 * 1024 * 1024) {

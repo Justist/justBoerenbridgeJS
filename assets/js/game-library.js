@@ -10,7 +10,7 @@ export function renderLibrary() {
       const index = records.findIndex(record => record.id === Session.id);
       const unsaved = {
          id : Session.id, revision : Session.revision, status : Session.status, state : GameState,
-         updatedAt : new Date().toISOString(), unsaved : true
+         createdAt : GameState.createdAt, updatedAt : new Date().toISOString(), unsaved : true
       };
       if (index >= 0) {
          records[index] = unsaved;

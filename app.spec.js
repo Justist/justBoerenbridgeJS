@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./tests/fixtures.js";
 import { bid, clickButton, completeRound, fresh, resume, saveSettings, start, state } from "./tests/helpers.js";
 
 test.beforeEach(async ({ page }) => fresh(page));
