@@ -119,15 +119,26 @@ for (const spades of [false, true]) {
    test(`full game scoring ${ spades ? "with spade double" : "normally" }`,
       async ({ page }) => {
          await start(page);
-         let alice = 0, bob = 0;
+
+         let alice = 0;
+         let bob = 0;
+
          for (let round = 1; round <= 21; round++) {
-            const cards = round <= 10 ? round : (round === 11 ? 10 : 22 - round);
+            const cards = round <= 10 ? round : 22 - round - (round === 11 ? 1 : 0);
+
             await completeRound(page, cards, round === 21, spades);
+
             const multiplier = spades && round !== 11 ? 2 : 1;
+
             alice -= cards * 3 * multiplier;
             bob += 10 * multiplier;
          }
-         const cells = await page.locator("#scoreDataTable tbody tr").first().locator("td").allTextContents();
+
+         const cells = await page.locator("#scoreDataTable tbody tr")
+            .first()
+            .locator("td")
+            .allTextContents();
+
          expect(cells.slice(-2)).toEqual([String(alice), String(bob)]);
       });
 }

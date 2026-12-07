@@ -74,6 +74,16 @@ export async function bid(page, spades = false) {
 
 export async function completeRound(page, cards, last = false, spades = false) {
    await bid(page, spades);
+   const maxCards = await page.evaluate(() =>
+      document.querySelectorAll("#takeInputTable button[data-player='0']")
+         .length - 1
+   );
+
+   if (cards < 0 || cards > maxCards) {
+      throw new Error(
+         `Invalid take count ${ cards }; maximum is ${ maxCards }`
+      );
+   }
    for (const [player, value] of [[0, cards], [1, 0]]) {
       const selection = page.locator(`#takeInputTable button[data-player="${ player }"][data-value="${ value }"]`);
       await selection.click();
@@ -115,4 +125,16 @@ export async function saveSettings(page) {
    await clickButton(page, "saveSettingsButton");
    await expect(page.locator("#overviewScreen")).toBeVisible();
    await expect(page.locator("#settingsScreen")).toBeHidden();
+}
+
+export async function closePage(page, options = {}) {
+   const unloadDialog = page.waitForEvent("dialog", {
+      predicate : dialog => dialog.type() === "beforeunload"
+   }).then(
+      dialog => dialog.dismiss(),
+      () => undefined
+   );
+
+   await page.close(options);
+   await unloadDialog;
 }

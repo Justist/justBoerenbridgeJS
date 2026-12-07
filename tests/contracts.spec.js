@@ -58,26 +58,47 @@ test("resetting settings preserves a saved game", async ({ page }) => {
 test("simultaneous same-revision writes have exactly one winner", async ({ page, context }) => {
    await fresh(page);
    await start(page);
+
    const other = await context.newPage();
+
    try {
       await other.goto("./");
       await resume(other);
-      // Deliberate storage integration test: public module APIs, real browser locks.
-      // Freeze BOTH expected revisions before attempting either write.
-      for (const p of [page, other]) {
-         await p.evaluate(async () => {
-            const { Session } = await import(new URL("assets/js/core-state.js", document.baseURI).href);
-            const storage = await import(new URL("assets/js/core-storage.js", document.baseURI).href);
-            window.__attempt = { expected : { ...Session }, snapshot : storage.captureGameState() };
-         });
-      }
-      const results = await Promise.all([page, other].map(p => p.evaluate(async () => {
-         const storage = await import(new URL("assets/js/core-storage.js", document.baseURI).href);
-         return storage.saveSnapshot(window.__attempt.snapshot, window.__attempt.expected);
-      })));
+
+      const attempt = await page.evaluate(async () => {
+         const state = await import(
+            new URL("assets/js/core-state.js", document.baseURI).href
+            );
+         const storage = await import(
+            new URL("assets/js/core-storage.js", document.baseURI).href
+            );
+
+         return {
+            snapshot : storage.captureGameState(),
+            expected : { ...state.Session }
+         };
+      });
+
+      const results = await Promise.all(
+         [page, other].map(current =>
+            current.evaluate(async attempt => {
+               const storage = await import(
+                  new URL("assets/js/core-storage.js", document.baseURI).href
+                  );
+
+               return storage.saveSnapshot(
+                  attempt.snapshot,
+                  attempt.expected
+               );
+            }, attempt)
+         )
+      );
+
       expect(results.filter(result => result.record)).toHaveLength(1);
       expect(results.filter(result => result.conflict)).toHaveLength(1);
-   } finally { await other.close(); }
+   } finally {
+      await other.close();
+   }
 });
 
 test("a persistence failure never disappears merely because a view is redrawn", async ({ page }) => {
