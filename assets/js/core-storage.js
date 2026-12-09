@@ -470,7 +470,7 @@ export function listGames() {
    const result = [];
    try {
       const local = storage();
-      for (let i = 0; i < storage.length; i++) {
+      for (let i = 0; i < local.length; i++) {
          const key = local.key(i);
          if (! key?.startsWith(STORAGE_KEYS.prefix)) {
             continue;

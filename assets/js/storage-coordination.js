@@ -102,14 +102,26 @@ function runWithIndexedDb(callback) {
 
 export async function withWriteLock(callback) {
    return runInProcess(async () => {
-      try {
-         if (globalThis.navigator?.locks) {
-            return await navigator.locks.request(LOCK, callback);
-         }
-
-         return await runWithIndexedDb(callback);
-      } catch (error) {
-         throw error;
+      if (! globalThis.navigator?.locks) {
+         return runWithIndexedDb(callback);
       }
+
+      const outcome = await navigator.locks.request(LOCK, async () => {
+         try {
+            return {
+               ok : true, value : await callback()
+            };
+         } catch (error) {
+            return {
+               ok : false, error
+            };
+         }
+      });
+
+      if (! outcome.ok) {
+         throw outcome.error;
+      }
+
+      return outcome.value;
    });
 }
