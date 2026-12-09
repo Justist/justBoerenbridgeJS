@@ -2,14 +2,16 @@ import {
    captureRules, defaultSettings, GameState, preferences, resetGameState, Session, SETTING_DEFINITIONS, validateSettings
 } from "./core-state.js";
 import {
-   beginSession, clearAppStorage, deleteGame, generation, openGame, readRecord, saveGameState, saveSettings,
+   beginSession, clearSettingsStorage, deleteGame, generation, openGame, readRecord, saveGameState, saveSettings,
    STORAGE_KEYS, validateSnapshot
 } from "./core-storage.js";
 import {
    cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
 } from "./core-utils.js";
 import { downloadSnapshot, renderLibrary } from "./game-library.js";
-import { renderPlayers, renderScoreboard, renderSelectionTable, renderSettings } from "./game-tables.js";
+import {
+   renderPlayers, renderScoreboard, renderSelectionTable, renderSettings, updateSettingsIndicators
+} from "./game-tables.js";
 import { t } from "./i18n.js";
 import { byId, show } from "./ui-render.js";
 
@@ -146,8 +148,6 @@ function showScores(focus = true) {
    renderScoreboard();
    show(byId("scoreboardToBidButton"), Session.status === "active");
    show(byId("scoreboardToOtherButtons"), Session.status !== "active");
-   show(byId("editPreviousRound"), Session.status === "active" && GameState.currentRound > 1);
-   show(byId("abandonGame"), Session.status === "active");
    showScreen("scoreboardScreen", focus);
 }
 
@@ -171,7 +171,7 @@ function renderSelections(phase) {
    }
 }
 
-/** Check whether unsaved changes may be discarded. */
+/** Check whether replacing the current editing context is allowed. */
 const canLeaveGame = () => ! Session.dirty || confirm(t("storage.discardUnsaved"));
 
 /**
@@ -335,23 +335,7 @@ async function storeTakes(continueGame) {
    }
 }
 
-/**
- * Reopen the previous round for editing.
- *
- * @returns {Promise<void>}
- */
-async function editPrevious() {
-   if (! editable() || GameState.currentRound <= 1 || ! confirm(t("library.confirmEdit"))) {
-      return;
-   }
-   GameState.currentRound--;
-   GameState.currentDealerIndex =
-      (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
-   GameState.currentBids = [...GameState.bids[GameState.currentRound]];
-   GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
-   GameState.phase = "take";
-   await commit();
-}
+
 
 /**
  * Navigate back according to the currently displayed game phase.
@@ -368,18 +352,55 @@ async function back() {
          showScores();
          return;
       }
-      if (! editable()) {
+      if (! editable() || ! canLeaveGame()) {
+         return;
+      }
+      const hasScoredRounds = Object.keys(GameState.scores).some(round => Number(round) > 0);
+      if (hasScoredRounds && ! confirm(t("navigation.confirmSetupReset"))) {
+         return;
+      }
+      // A started round-one record must not survive the return to an unsaved setup.
+      // Delete before changing memory, and never reuse the tombstoned identifier.
+      if (Session.id && Session.revision > 0 && ! await deleteGame(Session.id, Session.revision)) {
+         notify("storage.conflict");
          return;
       }
       const players = [...GameState.players], dealer = GameState.currentDealerIndex,
          setupRules = { ...GameState.rules }, date = GameState.createdAt;
       resetGameState();
+      beginSession();
       Object.assign(GameState,
          { phase : "newGame", players, currentDealerIndex : dealer, setupRules, createdAt : date });
       await commit();
    } else if (currentScreen === "takeScreen") {
-      await enterBids(true);
-   } else if (currentScreen === "scoreboardScreen" && GameState.phase !== "score") {
+      if (! editable()) {
+         return;
+      }
+      // Back is navigation, not a save: retain any already stored round result.
+      GameState.phase = "bid";
+      renderCurrentPhase();
+   } else if (currentScreen === "scoreboardScreen" &&
+      (GameState.phase === "score" || GameState.phase === "bid")) {
+      if (GameState.currentRound <= 1 || ! editable()) {
+         showOverview();
+         return;
+      }
+      const pendingBids = GameState.phase === "bid" && (
+         GameState.currentBids.some(value => value != null) ||
+         (requiresTrump() && Object.prototype.hasOwnProperty.call(GameState.spadeTrump, GameState.currentRound)));
+      if (pendingBids && ! confirm(t("navigation.confirmPreviousRound"))) {
+         return;
+      }
+      GameState.currentRound--;
+      GameState.currentDealerIndex =
+         (GameState.currentDealerIndex - 1 + GameState.players.length) % GameState.players.length;
+      GameState.currentBids = [...GameState.bids[GameState.currentRound]];
+      GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
+      GameState.phase = "take";
+      // Keep Terug moving backward, but do not uncommit a score merely by viewing it.
+      // Preserve dirty/conflict state; only an actual edit or forward action saves.
+      renderCurrentPhase();
+   } else if (currentScreen === "scoreboardScreen") {
       renderCurrentPhase();
    } else {
       showOverview();
@@ -399,7 +420,11 @@ async function applySettings() {
    }
    const error = validateSettings(candidate);
    if (error) {
-      alert(t(error.key, { ...error, setting : error.setting ? t(`settings.${ error.setting }`) : "" }));
+      const message = t(error.key, {
+         ...error, setting : error.setting ? t(`settings.${ error.setting }`) : ""
+      });
+
+      alert(message);
       return;
    }
    if (await saveSettings(candidate)) {
@@ -462,13 +487,18 @@ async function resume(id, discard = false) {
 }
 
 const actions = {
-   overview : () => showOverview(), newGame : startSetup, rules : () => showScreen("gameRulesScreen"),
+   overview : async () => {
+      if (canLeaveGame()) {
+         showOverview();
+      }
+   },
+   newGame : startSetup, rules : () => showScreen("gameRulesScreen"),
    settings : () => {
       renderSettings();
       showScreen("settingsScreen");
    }, back, storePlayers, storeBids,
    storeTakesToBids : () => storeTakes(true), storeTakesToScores : () => storeTakes(false),
-   continue : () => GameState.phase === "score" ? enterBids(false) : renderCurrentPhase(), editPrevious,
+   continue : () => GameState.phase === "score" ? enterBids(false) : renderCurrentPhase(),
    selection, toggleScore, applySettings, resume : button => resume(button.dataset.id),
    export : button => {
       const { id } = button.dataset;
@@ -521,24 +551,15 @@ const actions = {
          notify("storage.conflict");
       }
    },
-   abandon : async () => {
-      if (! editable() || ! confirm(t("library.confirmAbandon"))) {
-         return;
-      }
-      Session.status = "abandoned";
-      await persist();
-      showOverview();
-   },
    import : () => byId("importGame").click(),
    clear : async () => {
       if (! confirm(t("library.confirmClear"))) {
          return;
       }
-      if (await clearAppStorage()) {
+      if (await clearSettingsStorage()) {
          Object.assign(preferences, defaultSettings());
-         resetGameState();
-         Object.assign(Session, { id : null, dirty : false, conflict : false, revision : 0 });
-         showOverview();
+         renderSettings();
+         notify("settings.reset");
       }
    }
 };
@@ -565,6 +586,13 @@ export function bindEvents() {
       if (! trigger || ! document.body.contains(trigger)) {
          return;
       }
+
+      // A submit button belongs to the form's submit handler. Do not dispatch
+      // the same action again through delegated click handling.
+      if (trigger.type === "submit" && trigger.form) {
+         return;
+      }
+
       const action = Object.prototype.hasOwnProperty.call(actions, trigger.dataset.action)
          && actions[trigger.dataset.action];
       if (action) {
@@ -580,6 +608,9 @@ export function bindEvents() {
       }
    });
    app.addEventListener("input", event => {
+      if (event.target.closest("#settingsForm")) {
+         updateSettingsIndicators();
+      }
       if (event.target.matches("[data-player-input]") && editable()) {
          Session.changeId++;
          Session.dirty = true;
@@ -588,6 +619,9 @@ export function bindEvents() {
       }
    });
    app.addEventListener("change", event => {
+      if (event.target.closest("#settingsForm")) {
+         updateSettingsIndicators();
+      }
       if (event.target.matches("[data-dealer]") && editable()) {
          Session.changeId++;
          Session.dirty = true;
@@ -616,6 +650,11 @@ export function bindEvents() {
             let state;
             try { state = validateSnapshot(JSON.parse(await file.text())); } catch (error) {
                console.error(error);
+               notify("library.invalidImport");
+               return;
+            }
+            // Setup drafts are not supported library games. Reject before replacing memory.
+            if (state.phase === "newGame") {
                notify("library.invalidImport");
                return;
             }

@@ -6,9 +6,9 @@
   "description": "Boerenbridge score app with Playwright regression tests",
   "scripts": {
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node --test tests/*.test.js",
+    "test:unit": "node tests/run-unit.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:ci": "npm run test:unit && playwright test --project=chromium --project=firefox --project=webkit",
+    "test:e2e:ci": "npm run test:unit && playwright test",
     "test:e2e:firefox": "playwright test --project=firefox",
     "test:e2e:webkit": "playwright test --project=webkit",
     "test:e2e:headed": "playwright test --headed",
@@ -16,7 +16,7 @@
     "test:e2e:install": "playwright install --with-deps chromium firefox webkit"
   },
   "devDependencies": {
-    "@playwright/test": "^1.53.1",
+    "@playwright/test": "^1.65.2",
     "http-server": "^14.1.1"
   }
 }

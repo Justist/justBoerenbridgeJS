@@ -64,6 +64,53 @@ export function renderPlayers() {
  *
  * @returns {void}
  */
+function settingFormValue(key, definition) {
+   return definition.type === "boolean"
+      ? byId(`${ definition.id }radioId2`).checked
+      : byId(`${ definition.id }numberId`).valueAsNumber;
+}
+
+/**
+ * Render a setting description with its default value and change indicator.
+ *
+ * @param {HTMLElement} label
+ * @param {string} key
+ * @param {Object} definition
+ * @param {boolean} changed
+ * @returns {void}
+ */
+function renderSettingLabel(label, key, definition, changed) {
+   label.textContent = "";
+   label.appendChild(document.createTextNode(`${ t(`settings.${ key }`) } (`));
+   label.appendChild(createNode("em", {
+      text : definition.type === "boolean"
+         ? t(definition.default ? "common.on" : "common.off")
+         : String(definition.default)
+   }));
+   label.appendChild(document.createTextNode(`)${ changed ? " *" : "" }`));
+}
+
+/**
+ * Mark settings whose form value differs from the saved preference.
+ *
+ * @returns {void}
+ */
+export function updateSettingsIndicators() {
+   for (const [key, definition] of Object.entries(SETTING_DEFINITIONS)) {
+      const label = byId(`settingLabel-${ definition.id }`);
+      if (! label) {
+         continue;
+      }
+      const changed = settingFormValue(key, definition) !== preferences[key];
+      renderSettingLabel(label, key, definition, changed);
+   }
+}
+
+/**
+ * Render the settings form table.
+ *
+ * @returns {void}
+ */
 export function renderSettings() {
    const { body } = tableParts("settingsTable", [t("settings.heading"), t("common.off"), t("common.on")]);
    for (const scope of ["ui", "game"]) {
@@ -75,7 +122,9 @@ export function renderSettings() {
             continue;
          }
          const row = body.insertRow(), label = t(`settings.${ key }`);
-         row.insertCell().textContent = label;
+         const labelCell = row.insertCell();
+         labelCell.id = `settingLabel-${ definition.id }`;
+         renderSettingLabel(labelCell, key, definition, false);
          if (definition.type === "boolean") {
             for (const [index, value] of [false, true].entries()) {
                const input = createNode("input", {
@@ -100,6 +149,7 @@ export function renderSettings() {
          }
       }
    }
+   updateSettingsIndicators();
 }
 
 /**

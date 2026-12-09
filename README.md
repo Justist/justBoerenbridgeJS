@@ -15,7 +15,9 @@ Hosted at: [Github Pages](https://justist.github.io/justBoerenbridgeJS/)
 
 - `index.html`: minimal shell.
 - `assets/js/`: split by feature (`core-*`, `game-*`, `ui-*`, bootstrap).
-- `tests/e2e/app.spec.js`: Playwright regression suite.
+- `app.spec.js`, `tests/improvements.spec.js`, `tests/contracts.spec.js`: browser suites.
+- `tests/core.test.js`, `tests/properties.test.js`, `tests/snapshot-contracts.test.js`: unit/property suites.
+- `tests/fixtures.js`: production/native and explicit IndexedDB project fixtures.
 
 ## Local setup
 

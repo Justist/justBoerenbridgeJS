@@ -65,6 +65,58 @@
 
 .nameInput { width : 100%; min-width : 10rem; }
 
+.settings-scope-note {
+   white-space : pre-line;
+}
+
+#settingsScreen .screen-content {
+   padding : clamp(var(--space-16), 3vh, var(--space-24));
+}
+
+#settingsScreen h2 {
+   margin-bottom : var(--space-20);
+}
+
+#settingsScreen .settings-scope-note {
+   margin-bottom : var(--space-16);
+}
+
+#settingsScreen #settingsTable {
+   margin-bottom : var(--space-12);
+}
+
+#settingsScreen #settingsTable td,
+#settingsScreen #settingsTable th {
+   padding : var(--space-6) var(--space-8);
+}
+
+#settingsScreen .button-group {
+   margin : var(--space-12) 0;
+}
+
+#settingsScreen .button-group > * {
+   margin : var(--space-6);
+}
+
+#settingsScreen form .btn {
+   margin-top     : var(--space-6);
+   padding-top    : var(--space-10);
+   padding-bottom : var(--space-10);
+}
+
+#settingsScreen #clearSettingsButton {
+   color            : var(--color-surface);
+   background-color : var(--color-error);
+}
+
+#settingsScreen #clearSettingsButton:hover {
+   background-color : rgba(var(--color-error-rgb), 0.9);
+}
+
+#settingsScreen #clearSettingsButton:active {
+   background-color : rgba(var(--color-error-rgb), 0.85);
+}
+
 .table td, .table th { vertical-align : middle; }
 
 .number-choice, .score-choice {
@@ -126,63 +178,12 @@
    width : 100%; padding : 0; border : 0; box-shadow : none;
 }
 
-/* Force light mode regardless of the browser or iPad dark-mode preference. */
-:root,
+/*
+ * The document uses data-color-scheme="light", so the attribute selector
+ * overrides Contact-Form-Clean.css even when prefers-color-scheme is dark.
+ */
 [data-color-scheme="light"] {
-   color-scheme              : light;
-
-   --color-background        : var(--color-cream-50);
-   --color-surface           : var(--color-cream-100);
-   --color-text              : var(--color-slate-900);
-   --color-text-secondary    : var(--color-slate-500);
-   --color-primary           : var(--color-teal-500);
-   --color-primary-hover     : var(--color-teal-600);
-   --color-primary-active    : var(--color-teal-700);
-   --color-secondary         : rgba(var(--color-brown-600-rgb), 0.12);
-   --color-secondary-hover   : rgba(var(--color-brown-600-rgb), 0.2);
-   --color-secondary-active  : rgba(var(--color-brown-600-rgb), 0.25);
-   --color-border            : rgba(var(--color-brown-600-rgb), 0.2);
-   --color-btn-primary-text  : var(--color-cream-50);
-   --color-card-border       : rgba(var(--color-brown-600-rgb), 0.12);
-   --color-card-border-inner : rgba(var(--color-brown-600-rgb), 0.12);
-   --color-error             : var(--color-red-500);
-   --color-success           : var(--color-teal-500);
-   --color-warning           : var(--color-orange-500);
-   --color-info              : var(--color-slate-500);
-   --color-focus-ring        : rgba(var(--color-teal-500-rgb), 0.4);
-   --color-select-caret      : rgba(var(--color-slate-900-rgb), 0.8);
-   --select-caret-light      : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23134252' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-}
-
-/* The media-query dark rules have the same specificity as the block above,
-   so repeat the override inside the media query to guarantee that it wins. */
-@media (prefers-color-scheme : dark) {
-   :root,
-   [data-color-scheme="light"] {
-      color-scheme              : light;
-
-      --color-background        : var(--color-cream-50);
-      --color-surface           : var(--color-cream-100);
-      --color-text              : var(--color-slate-900);
-      --color-text-secondary    : var(--color-slate-500);
-      --color-primary           : var(--color-teal-500);
-      --color-primary-hover     : var(--color-teal-600);
-      --color-primary-active    : var(--color-teal-700);
-      --color-secondary         : rgba(var(--color-brown-600-rgb), 0.12);
-      --color-secondary-hover   : rgba(var(--color-brown-600-rgb), 0.2);
-      --color-secondary-active  : rgba(var(--color-brown-600-rgb), 0.25);
-      --color-border            : rgba(var(--color-brown-600-rgb), 0.2);
-      --color-btn-primary-text  : var(--color-cream-50);
-      --color-card-border       : rgba(var(--color-brown-600-rgb), 0.12);
-      --color-card-border-inner : rgba(var(--color-brown-600-rgb), 0.12);
-      --color-error             : var(--color-red-500);
-      --color-success           : var(--color-teal-500);
-      --color-warning           : var(--color-orange-500);
-      --color-info              : var(--color-slate-500);
-      --color-focus-ring        : rgba(var(--color-teal-500-rgb), 0.4);
-      --color-select-caret      : rgba(var(--color-slate-900-rgb), 0.8);
-      --select-caret-light      : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23134252' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3C/polyline%3E%3C/svg%3E");
-   }
+   color-scheme : light;
 }
 
 /* Prevent the dark-theme outline override from leaking into forced-light mode. */
