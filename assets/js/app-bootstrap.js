@@ -18,19 +18,12 @@ function setTranslatedText(id, key) {
 }
 
 /**
- * Load the optional library translations.
- *
- * The application can continue with the main locale if the library locale
- * cannot be loaded.
+ * Load the required library translations. Failures are handled by the startup error panel.
  *
  * @returns {Promise<void>}
  */
 async function loadLibraryLocale() {
-   try {
-      await loadLocale(LIBRARY_LOCALE_URL, { merge : true });
-   } catch (error) {
-      console.warn("Library locale failed to load; continuing with main locale", error);
-   }
+   await loadLocale(LIBRARY_LOCALE_URL, { merge : true });
 }
 
 /**

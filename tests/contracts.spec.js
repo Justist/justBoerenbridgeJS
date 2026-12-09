@@ -105,12 +105,12 @@ test("a persistence failure never disappears merely because a view is redrawn", 
    await fresh(page);
    await start(page);
    await page.evaluate(() => {
-      const original = Storage.prototype.setItem;
+      window.__originalSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function(key, value) {
          if (key.startsWith("justBoerenbridge.game.")) {
             throw new DOMException("quota", "QuotaExceededError");
          }
-         return original.call(this, key, value);
+         return window.__originalSetItem.call(this, key, value);
       };
    });
    await page.locator("#bidnumber00").click();
@@ -124,6 +124,9 @@ test("a persistence failure never disappears merely because a view is redrawn", 
    await expect(page.locator("#currentGames article")).not.toContainText("Invalid Date");
    await resume(page);
    await expect(page.locator("#bidnumber00")).toHaveAttribute("aria-pressed", "true");
+   await page.evaluate(() => {
+      Storage.prototype.setItem = window.__originalSetItem;
+   });
 });
 
 test("missing supplemental translations also give accessible recovery", async ({ page }) => {

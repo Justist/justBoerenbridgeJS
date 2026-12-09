@@ -48,37 +48,68 @@ function runWithIndexedDb(callback) {
    return openDatabase().then(db => new Promise((resolve, reject) => {
       let result;
       let failure;
+      let settled = false;
+
+      const finish = (handler, value) => {
+         if (settled) {
+            return;
+         }
+         settled = true;
+         handler(value);
+      };
+
+      const abort = error => {
+         failure = error;
+         try {
+            transaction.abort();
+         } catch (_) {
+            // Firefox may have completed the transaction already.
+            finish(reject, failure);
+         }
+      };
 
       const transaction = db.transaction("locks", "readwrite");
       const request = transaction.objectStore("locks").get(LOCK);
+
+      request.onerror = event => {
+         event.preventDefault?.();
+         abort(request.error || new Error("Storage lock request failed"));
+      };
 
       request.onsuccess = () => {
          try {
             result = callback();
 
             if (result && typeof result.then === "function") {
-               failure = new Error("Asynchronous lock callback");
-               transaction.abort();
+               abort(new Error("Asynchronous lock callback"));
             }
          } catch (error) {
-            failure = error;
-            transaction.abort();
+            abort(error);
          }
       };
-      transaction.oncomplete = () => resolve(result);
-      transaction.onabort =
-         transaction.onerror = () => reject(
-            failure || transaction.error || new Error("Storage lock failed")
-         );
+
+      transaction.oncomplete = () => finish(resolve, result);
+      transaction.onabort = event => {
+         event.preventDefault?.();
+         finish(reject, failure || transaction.error || new Error("Storage lock failed"));
+      };
+      transaction.onerror = event => {
+         event.preventDefault?.();
+         finish(reject, failure || transaction.error || new Error("Storage lock failed"));
+      };
    }));
 }
 
 export async function withWriteLock(callback) {
    return runInProcess(async () => {
-      if (globalThis.navigator?.locks) {
-         return navigator.locks.request(LOCK, callback);
-      }
+      try {
+         if (globalThis.navigator?.locks) {
+            return await navigator.locks.request(LOCK, callback);
+         }
 
-      return runWithIndexedDb(callback);
+         return await runWithIndexedDb(callback);
+      } catch (error) {
+         throw error;
+      }
    });
 }

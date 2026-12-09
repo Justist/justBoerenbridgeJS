@@ -16,7 +16,7 @@
     "test:e2e:install": "playwright install --with-deps chromium firefox webkit"
   },
   "devDependencies": {
-    "@playwright/test": "^1.53.1",
+    "@playwright/test": "^1.65.2",
     "http-server": "^14.1.1"
   }
 }

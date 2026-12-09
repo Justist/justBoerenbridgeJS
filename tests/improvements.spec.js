@@ -146,12 +146,19 @@ test("changing YAML changes visible wording", async ({ page }) => {
    await expect(page.getByRole("heading", { name : "Andere titel" })).toBeVisible();
 });
 test("denied storage leaves an explicitly unsaved playable game", async ({ page }) => {
-   await page.addInitScript(() => Object.defineProperty(window, "localStorage",
-      { get() { throw new DOMException("denied", "SecurityError"); } }));
+   await page.addInitScript(() => Object.defineProperty(window, "localStorage", {
+      configurable : true,
+      get() {
+         throw new DOMException("denied", "SecurityError");
+      }
+   }));
+
    await page.reload();
    await start(page);
+
    await expect(page.locator("#saveStatus")).toBeVisible();
    await expect(page.locator("#bidScreen")).toBeVisible();
+   await expect(page.locator("#saveStatusText")).toContainText("niet opgeslagen");
 });
 test("locale HTTP failure has an accessible independent recovery panel", async ({ page }) => {
    await page.route("**/assets/locales/nl-NL.yaml", route => route.fulfill({ status : 404, body : "missing" }));

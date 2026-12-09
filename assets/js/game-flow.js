@@ -352,21 +352,43 @@ async function back() {
          showScores();
          return;
       }
-      if (! editable()) {
+      if (! editable() || ! canLeaveGame()) {
+         return;
+      }
+      const hasScoredRounds = Object.keys(GameState.scores).some(round => Number(round) > 0);
+      if (hasScoredRounds && ! confirm(t("navigation.confirmSetupReset"))) {
+         return;
+      }
+      // A started round-one record must not survive the return to an unsaved setup.
+      // Delete before changing memory, and never reuse the tombstoned identifier.
+      if (Session.id && Session.revision > 0 && ! await deleteGame(Session.id, Session.revision)) {
+         notify("storage.conflict");
          return;
       }
       const players = [...GameState.players], dealer = GameState.currentDealerIndex,
          setupRules = { ...GameState.rules }, date = GameState.createdAt;
       resetGameState();
+      beginSession();
       Object.assign(GameState,
          { phase : "newGame", players, currentDealerIndex : dealer, setupRules, createdAt : date });
       await commit();
    } else if (currentScreen === "takeScreen") {
-      await enterBids(true);
+      if (! editable()) {
+         return;
+      }
+      // Back is navigation, not a save: retain any already stored round result.
+      GameState.phase = "bid";
+      renderCurrentPhase();
    } else if (currentScreen === "scoreboardScreen" &&
       (GameState.phase === "score" || GameState.phase === "bid")) {
       if (GameState.currentRound <= 1 || ! editable()) {
          showOverview();
+         return;
+      }
+      const pendingBids = GameState.phase === "bid" && (
+         GameState.currentBids.some(value => value != null) ||
+         (requiresTrump() && Object.prototype.hasOwnProperty.call(GameState.spadeTrump, GameState.currentRound)));
+      if (pendingBids && ! confirm(t("navigation.confirmPreviousRound"))) {
          return;
       }
       GameState.currentRound--;
@@ -375,7 +397,9 @@ async function back() {
       GameState.currentBids = [...GameState.bids[GameState.currentRound]];
       GameState.currentTakes = [...GameState.takes[GameState.currentRound]];
       GameState.phase = "take";
-      await commit();
+      // Keep Terug moving backward, but do not uncommit a score merely by viewing it.
+      // Preserve dirty/conflict state; only an actual edit or forward action saves.
+      renderCurrentPhase();
    } else if (currentScreen === "scoreboardScreen") {
       renderCurrentPhase();
    } else {
@@ -626,6 +650,11 @@ export function bindEvents() {
             let state;
             try { state = validateSnapshot(JSON.parse(await file.text())); } catch (error) {
                console.error(error);
+               notify("library.invalidImport");
+               return;
+            }
+            // Setup drafts are not supported library games. Reject before replacing memory.
+            if (state.phase === "newGame") {
                notify("library.invalidImport");
                return;
             }

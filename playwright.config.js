@@ -10,7 +10,7 @@ export default defineConfig({
    workers : process.env.CI ? "50%" : undefined,
    forbidOnly : Boolean(process.env.CI),
    retries : 0, // A flaky failure must remain visible.
-   timeout: 60_000,
+   timeout : 60_000,
    expect : { timeout : 10_000 },
    reporter : [["list"], ["html", { open : "never" }]],
    use : {
