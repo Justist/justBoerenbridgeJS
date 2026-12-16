@@ -2,17 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { captureRules, defaultSettings } from "../assets/js/core-state.js";
 import { validateSnapshot } from "../assets/js/core-storage.js";
-
-function snapshot() {
-   return {
-      version : 3, phase : "bid", settings : captureRules(defaultSettings()), state : {
-         phase : "bid", players : ["Alice", "Bob"], rules : captureRules(defaultSettings()),
-         currentDealerIndex : 0, currentRound : 1, maxCardsThisGame : 10, maxRounds : 21,
-         currentBids : [], currentTakes : [], spadeTrump : { 0 : false }, bids : {}, takes : {}, scores : {},
-         createdAt : "2026-01-01T00:00:00Z"
-      }
-   };
-}
+import { makeSnapshot as snapshot } from "./support/snapshots.js";
 
 test("unsupported snapshot versions are rejected", () => {
    for (const version of [null, undefined, 0, -1, 4, "3", 3.5]) {

@@ -2,7 +2,7 @@ import {
    captureRules, defaultSettings, freshGameState, GameState, preferences, Session, SETTING_DEFINITIONS, validateSettings
 } from "./core-state.js";
 import {
-   cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
+   cardsInRound, isCompletedState, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
 } from "./core-utils.js";
 import { withWriteLock } from "./storage-coordination.js";
 
@@ -35,6 +35,13 @@ function warn(key, error) {
 
 function storage() {
    return window.localStorage;
+}
+
+/** Remove only the legacy, per-setting keys. Call inside the existing write lock. */
+function removeLegacySettings(local) {
+   for (const key of Object.keys(SETTING_DEFINITIONS)) {
+      local.removeItem(key);
+   }
 }
 
 /**
@@ -161,9 +168,7 @@ export async function saveSettings(candidate = preferences) {
    try {
       await withWriteLock(() => {
          put(STORAGE_KEYS.settings, { version : SCHEMA_VERSION, values : candidate });
-         for (const key of Object.keys(SETTING_DEFINITIONS)) {
-            storage().removeItem(key);
-         }
+         removeLegacySettings(storage());
       });
       Object.assign(preferences, candidate);
       return true;
@@ -382,8 +387,7 @@ export function readRecord(id) {
       throw new Error("Invalid game record");
    }
    record.state = validateSnapshot(snapshotFor(record.state));
-   if ((record.status === "completed") !== (record.state.phase === "score" && record.state.currentRound
-      > record.state.maxRounds)) {
+   if ((record.status === "completed") !== isCompletedState(record.state)) {
       throw new Error("Invalid completion status");
    }
    return record;
@@ -410,8 +414,7 @@ export async function saveSnapshot(snapshot, expected, status = "active") {
       }
       const now = new Date().toISOString();
       if (! ["active", "completed", "abandoned"].includes(status) ||
-         ((status === "completed") !== (state.phase === "score" && state.currentRound
-            > state.maxRounds))) {
+         ((status === "completed") !== isCompletedState(state))) {
          throw new Error("Invalid save status");
       }
       const record = {
@@ -547,7 +550,7 @@ export async function migrateLegacyGame() {
                throw new Error("Legacy migration destination already exists");
             }
          } else {
-            const completed = state.phase === "score" && state.currentRound > state.maxRounds;
+            const completed = isCompletedState(state);
             put(key, {
                schemaVersion : SCHEMA_VERSION, id, generation : generation(), revision : 1,
                status : completed ? "completed" : "active", createdAt : state.createdAt,
@@ -578,9 +581,7 @@ export async function clearSettingsStorage() {
       await withWriteLock(() => {
          const local = storage();
          local.removeItem(STORAGE_KEYS.settings);
-         for (const key of Object.keys(SETTING_DEFINITIONS)) {
-            local.removeItem(key);
-         }
+         removeLegacySettings(local);
       });
       return true;
    } catch (error) {

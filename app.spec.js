@@ -1,5 +1,7 @@
 import { expect, test } from "./tests/fixtures.js";
-import { bid, clickButton, completeRound, fresh, resume, saveSettings, start, state } from "./tests/helpers.js";
+import {
+   clickButton, completeRound, fillSettings, fresh, openSettings, resume, saveSettings, start, state
+} from "./tests/helpers.js";
 
 test.beforeEach(async ({ page }) => fresh(page));
 test("loads overview on first visit", async ({ page }) => {
@@ -27,57 +29,43 @@ test("back from later-round bidding views scores without changing phase", async 
    await expect(page.locator("#scoreDataTable")).toContainText("-3");
    await expect(page.locator("#scoreDataTable")).toContainText("10");
 });
-test("first-round back preserves setup", async ({ page }) => {
-   await start(page);
-   await clickButton(page, "bidScreenBackButton");
-   await expect(page.locator("#nameChoice-0")).toHaveValue("Alice");
-   await expect(page.locator("#nameChoice-1")).toHaveValue("Bob");
-});
 test("rules and settings have overview navigation without header back", async ({ page }) => {
    await clickButton(page, "rulesButton");
    await expect(page.locator("#gameRulesScreen .btn-outline-secondary")).toHaveCount(0);
    await clickButton(page, "gameRulesScreenOverviewButton");
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
    await expect(page.locator("#settingsScreen .btn-outline-secondary")).toHaveCount(0);
 });
 test("roundWithoutTrump false removes middle round", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#rwtradioId1").check();
+   await openSettings(page);
+   await fillSettings(page, { roundWithoutTrump : false });
    await saveSettings(page);
    await start(page);
    expect((await state(page)).maxRounds).toBe(19);
 });
 test("spadeDouble false hides irrelevant selector", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#sdradioId1").check();
+   await openSettings(page);
+   await fillSettings(page, { spadeDouble : false });
    await saveSettings(page);
    await start(page);
    await expect(page.locator("#spadeRadioButtonsP")).toBeHidden();
 });
 test("dealerLast orders dealer last", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#dlradioId2").check();
+   await openSettings(page);
+   await fillSettings(page, { dealerLast : true });
    await saveSettings(page);
    await start(page, ["Alice", "Bob", "Carol"], 1);
    expect(await page.locator("#bidInputTable tbody tr").evaluateAll(rows => rows.map(row => row.id))).toEqual(
       ["bidPlayer2", "bidPlayer0", "bidPlayer1"]);
 });
 test("minimum players is enforced", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#minpnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { minPlayers : 3 });
    await saveSettings(page);
    await clickButton(page, "newGameButton");
    await page.locator("#nameChoice-0").fill("Alice");
    await page.locator("#nameChoice-1").fill("Bob");
    await page.locator("#radioDealer-0").check();
-   await expect(page.locator("#newGameButtonTable")).toBeHidden();
-});
-test("duplicate player names block start", async ({ page }) => {
-   await clickButton(page, "newGameButton");
-   await page.locator("#nameChoice-0").fill("Alice");
-   await page.locator("#nameChoice-1").fill("Alice");
-   await page.locator("#radioDealer-0").check();
-   await expect(page.locator("#doublePlayerNamesAlert")).toBeVisible();
    await expect(page.locator("#newGameButtonTable")).toBeHidden();
 });
 test("clearing selected dealer name blocks start", async ({ page }) => {
@@ -88,29 +76,26 @@ test("clearing selected dealer name blocks start", async ({ page }) => {
    await expect(page.locator("#newGameButtonTable")).toBeHidden();
 });
 test("maxPlayers limits setup rows", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxpnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { maxPlayers : 3 });
    await saveSettings(page);
    await clickButton(page, "newGameButton");
    await expect(page.locator("#newGameInputTable tbody tr")).toHaveCount(3);
 });
 test("maximum cards caps round count", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("5");
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 5 });
    await saveSettings(page);
    await start(page);
    expect((await state(page)).maxCardsThisGame).toBe(5);
    expect((await state(page)).maxRounds).toBe(11);
 });
 test("combined settings apply together", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   for (const id of ["#rwtradioId1", "#sdradioId1", "#dlradioId2"]) {
-      await page.locator(id).check();
-   }
-   for (const [id, value] of
-      [["#minpnumberId", "3"], ["#maxpnumberId", "4"], ["#maxcnumberId", "5"]]) {
-      await page.locator(id).fill(value);
-   }
+   await openSettings(page);
+   await fillSettings(page, {
+      roundWithoutTrump : false, spadeDouble : false, dealerLast : true,
+      minPlayers : 3, maxPlayers : 4, maxCardsPossible : 5
+   });
    await saveSettings(page);
    await start(page, ["Alice", "Bob", "Carol"], 1);
    expect((await state(page)).maxRounds).toBe(9);

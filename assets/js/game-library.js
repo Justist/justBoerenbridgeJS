@@ -2,6 +2,7 @@ import { GameState, Session } from "./core-state.js";
 import { captureGameState, listGames } from "./core-storage.js";
 import { totalScores } from "./core-utils.js";
 import { t } from "./i18n.js";
+import { formatDateTime } from "./ui-format.js";
 import { button, buttonGroup, byId, createNode } from "./ui-render.js";
 
 export function renderLibrary() {
@@ -27,13 +28,14 @@ export function renderLibrary() {
          phase : t(`library.phase.${ state.phase }`)
       });
       const locale = t("meta.language");
+      const totals = state.phase === "newGame" ? [] : totalScores(state);
       const dates = active
          ? [
-            t("library.created", { date : new Date(record.createdAt).toLocaleString(locale) }),
-            t("library.lastPlayed", { date : new Date(record.updatedAt).toLocaleString(locale) })
+            t("library.created", { date : formatDateTime(record.createdAt, locale) }),
+            t("library.lastPlayed", { date : formatDateTime(record.updatedAt, locale) })
          ]
          : [t("library.completed", {
-            date : new Date(record.completedAt || record.updatedAt).toLocaleString(locale)
+            date : formatDateTime(record.completedAt || record.updatedAt, locale)
          })];
       const card = createNode("article", { className : "card game-entry", attrs : { "data-game-id" : record.id } }, [
          createNode("h4", { text : state.players.filter(Boolean).join(", ") || t("library.unnamed") }),
@@ -42,7 +44,7 @@ export function renderLibrary() {
          ...(record.unsaved ? [createNode("p", { text : t("storage.unsaved") })] : []),
          ...(state.phase !== "newGame" ? [createNode("p", {
             text : state.players.map((name, i) => t("library.score", {
-               name, score : totalScores(state)[i]
+               name, score : totals[i]
             })).join("; ")
          })] : []),
          buttonGroup(undefined,

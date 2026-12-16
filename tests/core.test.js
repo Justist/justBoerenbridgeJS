@@ -13,6 +13,7 @@ import {
    cardsInRound, maxCardsForPlayers, playerOrder, roundCount, scoreRound, selectionStatus, totalScores
 } from "../assets/js/core-utils.js";
 import { loadLocale, parseLocaleYaml, setMessages, t } from "../assets/js/i18n.js";
+import { makeSnapshot } from "./support/snapshots.js";
 
 const catalogue = parseLocaleYaml(readFileSync(new URL("../assets/locales/nl-NL.yaml", import.meta.url), "utf8"));
 
@@ -29,25 +30,14 @@ function started() {
    resetGameState();
    beginSession();
 
-   const players = ["Alice", "Bob"];
-   const rules = captureRules();
-   const maximum = maxCardsForPlayers(
-      players.length,
-      rules.maxCardsPossible
-   );
-
-   Object.assign(GameState, {
-      phase : "bid",
-      players,
-      rules,
-      currentDealerIndex : 0,
-      currentRound : 1,
-      maxCardsThisGame : maximum,
-      maxRounds : roundCount(maximum, rules.roundWithoutTrump),
-      createdAt : "2026-01-01T12:00:00.000Z",
-      scores : { 0 : [0, 0] },
-      spadeTrump : { 0 : false, 1 : false }
+   const snapshot = makeSnapshot({
+      rules : captureRules(), state : {
+         createdAt : "2026-01-01T12:00:00.000Z",
+         bids : { 0 : [] }, takes : { 0 : [] }, scores : { 0 : [0, 0] },
+         spadeTrump : { 0 : false, 1 : false }
+      }
    });
+   Object.assign(GameState, snapshot.state);
 
    return captureGameState();
 }
@@ -436,48 +426,46 @@ test("clearing settings removes only application settings", async () => {
    assert.ok(after, "Clearing settings must preserve the saved game");
    assert.deepEqual(after, before);
 });
-test("legacy migration keeps the source until the destination write succeeds", async () => {
+test("legacy migration keeps the source until the destination write succeeds", async context => {
    const snapshot = started();
    snapshot.version = 2;
    window.localStorage.setItem(STORAGE_KEYS.game, JSON.stringify(snapshot));
    const put = window.localStorage.setItem;
    window.localStorage.setItem = () => { throw new Error("quota"); };
-   const log = console.error;
-   console.error = () => {};
-   try { assert.equal(await migrateLegacyGame(), false); } finally { console.error = log; }
+   const log = context.mock.method(console, "error", () => {});
+   assert.equal(await migrateLegacyGame(), false);
+   log.mock.restore();
    assert.ok(window.localStorage.getItem(STORAGE_KEYS.game));
    window.localStorage.setItem = put;
    assert.equal(await migrateLegacyGame(), true);
    assert.equal(window.localStorage.getItem(STORAGE_KEYS.game), null);
    assert.equal(listGames().length, 1);
 });
-test("invalid legacy JSON remains available for manual recovery", async () => {
+test("invalid legacy JSON remains available for manual recovery", async context => {
    window.localStorage.setItem(STORAGE_KEYS.game, "broken");
-   const log = console.error;
-   console.error = () => {};
-   try { assert.equal(await migrateLegacyGame(), false); } finally { console.error = log; }
+   const log = context.mock.method(console, "error", () => {});
+   assert.equal(await migrateLegacyGame(), false);
+   log.mock.restore();
    assert.equal(window.localStorage.getItem(STORAGE_KEYS.game), "broken");
 });
-test("quota failure preserves dirty memory and permits retry", async () => {
+test("quota failure preserves dirty memory and permits retry", async context => {
    started();
    const original = window.localStorage.setItem;
    window.localStorage.setItem = () => { throw new Error("quota"); };
-   const log = console.error;
-   console.error = () => {};
-   try { assert.equal(await saveGameState(), false); } finally { console.error = log; }
+   const log = context.mock.method(console, "error", () => {});
+   assert.equal(await saveGameState(), false);
+   log.mock.restore();
    assert.equal(Session.dirty, true);
    assert.equal(GameState.players[0], "Alice");
    window.localStorage.setItem = original;
    assert.equal(await saveGameState(), true);
    assert.equal(Session.dirty, false);
 });
-test("denied localStorage access is caught", () => {
+test("denied localStorage access is caught", context => {
    globalThis.window = Object.defineProperty({}, "localStorage", { get() { throw new Error("denied"); } });
-   const log = console.error;
-   console.error = () => {};
-   try {
-      loadSettings();
-      assert.deepEqual(preferences, defaultSettings());
-      assert.deepEqual(listGames(), []);
-   } finally { console.error = log; }
+   const log = context.mock.method(console, "error", () => {});
+   loadSettings();
+   assert.deepEqual(preferences, defaultSettings());
+   assert.deepEqual(listGames(), []);
+   log.mock.restore();
 });

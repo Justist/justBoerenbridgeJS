@@ -6,11 +6,11 @@ import {
    STORAGE_KEYS, validateSnapshot
 } from "./core-storage.js";
 import {
-   cardsInRound, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
+   cardsInRound, isCompletedState, isMiddleRound, maxCardsForPlayers, roundCount, scoreRound, selectionStatus
 } from "./core-utils.js";
 import { downloadSnapshot, renderLibrary } from "./game-library.js";
 import {
-   renderPlayers, renderScoreboard, renderSelectionTable, renderSettings, updateSettingsIndicators
+   readSettingValue, renderPlayers, renderScoreboard, renderSelectionTable, renderSettings, updateSettingsIndicators
 } from "./game-tables.js";
 import { t } from "./i18n.js";
 import { byId, show } from "./ui-render.js";
@@ -115,7 +115,6 @@ function renderRound(phase) {
 }
 
 /** Render the screen matching the current game phase. @param {boolean} focus */
-/** Render the screen matching the current game phase. @param {boolean} focus */
 export function renderCurrentPhase(focus = true) {
    const { phase } = GameState;
    if (Session.status === "abandoned") {
@@ -151,7 +150,6 @@ function showScores(focus = true) {
    showScreen("scoreboardScreen", focus);
 }
 
-/** Update selection controls and validation messages. @param {"bid"|"take"} phase */
 /** Render the phase-specific selection controls. @param {"bid"|"take"} phase */
 function renderSelections(phase) {
    const values = phase === "bid" ? GameState.currentBids : GameState.currentTakes;
@@ -303,7 +301,6 @@ async function storeBids() {
  * @param {boolean} continueGame Whether to begin the next round immediately.
  * @returns {Promise<void>}
  */
-/** Store takes, calculate scores, and advance the game. @param {boolean} continueGame */
 async function storeTakes(continueGame) {
    if (! editable() || GameState.phase !== "take" || ! selectionStatus(GameState.currentTakes, GameState.players.length,
       currentCards(), "take").valid) {
@@ -334,8 +331,6 @@ async function storeTakes(continueGame) {
       await commit();
    }
 }
-
-
 
 /**
  * Navigate back according to the currently displayed game phase.
@@ -415,8 +410,7 @@ async function back() {
 async function applySettings() {
    const candidate = {};
    for (const [key, definition] of Object.entries(SETTING_DEFINITIONS)) {
-      candidate[key] = definition.type === "boolean"
-         ? byId(`${ definition.id }radioId2`).checked : byId(`${ definition.id }numberId`).valueAsNumber;
+      candidate[key] = readSettingValue(definition);
    }
    const error = validateSettings(candidate);
    if (error) {
@@ -570,6 +564,14 @@ const actions = {
  */
 const enqueue = callback => queue = queue.then(callback).catch(handleError);
 
+/** Keep immediate dirty tracking and queued persistence identical for setup edits. */
+function setupEdited() {
+   Session.changeId++;
+   Session.dirty = true;
+   updateSetup();
+   void enqueue(() => persist());
+}
+
 /**
  * Bind delegated application event handlers once.
  *
@@ -612,10 +614,7 @@ export function bindEvents() {
          updateSettingsIndicators();
       }
       if (event.target.matches("[data-player-input]") && editable()) {
-         Session.changeId++;
-         Session.dirty = true;
-         updateSetup();
-         void enqueue(() => persist());
+         setupEdited();
       }
    });
    app.addEventListener("change", event => {
@@ -623,10 +622,7 @@ export function bindEvents() {
          updateSettingsIndicators();
       }
       if (event.target.matches("[data-dealer]") && editable()) {
-         Session.changeId++;
-         Session.dirty = true;
-         updateSetup();
-         void enqueue(() => persist());
+         setupEdited();
       }
       if (event.target.matches("[data-trump]") && editable() && GameState.phase === "bid") {
          const spades = byId("spadeRadioButton").checked;
@@ -661,7 +657,7 @@ export function bindEvents() {
             resetGameState();
             Object.assign(GameState, state);
             beginSession();
-            if (state.phase === "score" && state.currentRound > state.maxRounds) {
+            if (isCompletedState(state)) {
                Session.status = "completed";
             }
             await persist();

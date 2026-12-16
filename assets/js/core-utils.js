@@ -112,3 +112,8 @@ export function selectionStatus(values, players, cards, phase) {
 export function playerOrder(count, dealer, dealerLast) {
    return Array.from({ length : count }, (_, i) => dealerLast ? (dealer + 1 + i) % count : i);
 }
+
+/** Return whether a score-phase state has advanced beyond its final round. */
+export function isCompletedState(state) {
+   return state.phase === "score" && state.currentRound > state.maxRounds;
+}

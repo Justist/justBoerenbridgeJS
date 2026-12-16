@@ -1,6 +1,7 @@
 import { GameState, preferences, SETTING_DEFINITIONS } from "./core-state.js";
 import { cardsInRound, isMiddleRound, playerOrder, totalScores } from "./core-utils.js";
 import { t } from "./i18n.js";
+import { formatDateTime } from "./ui-format.js";
 import { byId, createNode, show } from "./ui-render.js";
 
 /**
@@ -60,11 +61,12 @@ export function renderPlayers() {
 }
 
 /**
- * Render the settings form table.
+ * Read one setting control; shared by indicators and form submission.
  *
- * @returns {boolean|*|boolean,number}
+ * @param {{type: string, id: string}} definition
+ * @returns {boolean|number}
  */
-function settingFormValue(key, definition) {
+export function readSettingValue(definition) {
    return definition.type === "boolean"
       ? byId(`${ definition.id }radioId2`).checked
       : byId(`${ definition.id }numberId`).valueAsNumber;
@@ -101,7 +103,7 @@ export function updateSettingsIndicators() {
       if (! label) {
          continue;
       }
-      const changed = settingFormValue(key, definition) !== preferences[key];
+      const changed = readSettingValue(definition) !== preferences[key];
       renderSettingLabel(label, key, definition, changed);
    }
 }
@@ -228,5 +230,5 @@ export function renderScoreboard() {
       });
    }
    byId("dateTimeScoreBoard").textContent =
-      t("scores.date", { date : new Date(state.createdAt).toLocaleString(t("meta.language")) });
+      t("scores.date", { date : formatDateTime(state.createdAt) });
 }
