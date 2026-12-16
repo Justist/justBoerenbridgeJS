@@ -6,8 +6,8 @@ import {
    captureRules, defaultSettings, GameState, preferences, resetGameState, Session, validateSettings
 } from "../assets/js/core-state.js";
 import {
-   beginSession, captureGameState, clearAppStorage, deleteGame, listGames, loadSettings, migrateLegacyGame, openGame,
-   readRecord, saveGameState, saveSettings, saveSnapshot, setStorageReporter, STORAGE_KEYS, validateSnapshot
+   beginSession, captureGameState, clearSettingsStorage, deleteGame, listGames, loadSettings, migrateLegacyGame,
+   openGame, readRecord, saveGameState, saveSettings, saveSnapshot, setStorageReporter, STORAGE_KEYS, validateSnapshot
 } from "../assets/js/core-storage.js";
 import {
    cardsInRound, maxCardsForPlayers, playerOrder, roundCount, scoreRound, selectionStatus, totalScores
@@ -28,11 +28,27 @@ function memoryStorage() {
 function started() {
    resetGameState();
    beginSession();
+
+   const players = ["Alice", "Bob"];
+   const rules = captureRules();
+   const maximum = maxCardsForPlayers(
+      players.length,
+      rules.maxCardsPossible
+   );
+
    Object.assign(GameState, {
-      phase : "bid", players : ["Alice", "Bob"], rules : captureRules(),
-      currentDealerIndex : 0, currentRound : 1, maxCardsThisGame : 10, maxRounds : 21,
-      createdAt : "2026-01-01T12:00:00.000Z", scores : { 0 : [0, 0] }, spadeTrump : { 0 : false, 1 : false }
+      phase : "bid",
+      players,
+      rules,
+      currentDealerIndex : 0,
+      currentRound : 1,
+      maxCardsThisGame : maximum,
+      maxRounds : roundCount(maximum, rules.roundWithoutTrump),
+      createdAt : "2026-01-01T12:00:00.000Z",
+      scores : { 0 : [0, 0] },
+      spadeTrump : { 0 : false, 1 : false }
    });
+
    return captureGameState();
 }
 
@@ -54,7 +70,10 @@ test.beforeEach(() => {
    Object.assign(preferences, defaultSettings());
    resetGameState();
    Object.assign(Session,
-      { id : null, dirty : false, conflict : false, revision : 0, generation : "initial", status : "active" });
+      {
+         id : null, dirty : false, conflict : false, revision : 0, generation : "initial", status : "active",
+         changeId : 0
+      });
    setStorageReporter(() => {});
    setMessages(catalogue);
 });
@@ -144,6 +163,17 @@ test("dealer ordering rotates indices", () => {
    assert.deepEqual(playerOrder(3, 1, true), [2, 0, 1]);
    assert.deepEqual(playerOrder(3, 1, false), [0, 1, 2]);
 });
+test("settings accept all numeric boundary values", () => {
+   const settings = defaultSettings();
+
+   assert.equal(validateSettings({ ...settings, minPlayers : 1, maxPlayers : 51, maxCardsPossible : 51 }), null);
+   assert.equal(validateSettings({ ...settings, minPlayers : 51, maxPlayers : 51, maxCardsPossible : 1 }), null);
+
+   assert.ok(validateSettings({ ...settings, minPlayers : 0 }));
+   assert.ok(validateSettings({ ...settings, maxPlayers : 52 }));
+   assert.ok(validateSettings({ ...settings, maxCardsPossible : 0 }));
+});
+
 test("settings reject fractions, NaN, wrong boolean types and inverted limits", () => {
    assert.equal(validateSettings(defaultSettings()), null);
    for (const patch of
@@ -238,10 +268,25 @@ test("legacy setting labels and definitions are not imported", async () => {
    loadSettings();
    assert.equal(preferences.maxPlayers, 4);
    assert.equal(await saveSettings(), true);
+
    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.settings));
    assert.equal(saved.values.maxPlayers, 4);
    assert.equal(saved.values.text, undefined);
    assert.equal(window.localStorage.getItem("maxPlayers"), null);
+});
+
+test("invalid settings are rejected without changing preferences or storage", async () => {
+   const valid = { ...defaultSettings(), maxPlayers : 4 };
+   assert.equal(await saveSettings(valid), true);
+
+   const beforePreferences = { ...preferences };
+   const beforeStorage = window.localStorage.getItem(STORAGE_KEYS.settings);
+
+   const invalid = { ...valid, maxPlayers : 0 };
+   assert.equal(await saveSettings(invalid), false);
+
+   assert.deepEqual(preferences, beforePreferences);
+   assert.equal(window.localStorage.getItem(STORAGE_KEYS.settings), beforeStorage);
 });
 test("legacy v1 round schedule overrides refreshed preferences", () => {
    const saved = started();
@@ -266,6 +311,17 @@ test("legacy scoring can disambiguate a refreshed spade-double flag", () => {
    saved.settings = { ...defaultSettings(), spadeDouble : false };
    assert.equal(validateSnapshot(saved).rules.spadeDouble, true);
 });
+test("setup drafts are not saved as games", async () => {
+   resetGameState();
+   beginSession();
+   GameState.phase = "newGame";
+   GameState.setupRules = captureRules();
+
+   assert.equal(await saveGameState(), true);
+   assert.equal(listGames().length, 0);
+   assert.equal(Session.dirty, false);
+});
+
 test("separate games survive saving another game", async () => {
    started();
    await saveGameState();
@@ -276,13 +332,34 @@ test("separate games survive saving another game", async () => {
    assert.equal(listGames().length, 2);
    assert.equal(readRecord(first).state.players[0], "Alice");
 });
+test("invalid game ids are rejected", () => {
+   for (const id of ["", "../other", "with spaces", "x".repeat(101), null]) {
+      assert.throws(() => readRecord(id));
+   }
+});
+
 test("opening a saved game does not write storage", async () => {
    started();
    await saveGameState();
-   const id = Session.id;
+   const { id } = Session;
    window.localStorage.setItem = () => { throw new Error("Unexpected write"); };
    assert.equal(openGame(id).state.phase, "bid");
 });
+test("a changed storage generation causes a save conflict", async () => {
+   const snapshot = started();
+   await saveGameState();
+
+   const expected = { ...Session };
+   const beforeStorage = window.localStorage.getItem(STORAGE_KEYS.prefix + Session.id);
+   window.localStorage.setItem(STORAGE_KEYS.generation, "another-tab");
+
+   const result = await saveSnapshot(snapshot, expected);
+
+   assert.equal(result.conflict, true);
+   assert.equal(readRecord(Session.id), null);
+   assert.equal(window.localStorage.getItem(STORAGE_KEYS.prefix + Session.id), beforeStorage);
+});
+
 test("stale revisions cannot overwrite a more recent move", async () => {
    const snapshot = started();
    await saveGameState();
@@ -300,6 +377,17 @@ test("competing same-revision writes are serialised", async () => {
    const results = await Promise.all([saveSnapshot(snapshot, expected), saveSnapshot(snapshot, expected)]);
    assert.equal(results.filter(result => result.conflict).length, 1);
 });
+test("deletion rejects a stale revision and preserves the game", async () => {
+   started();
+   await saveGameState();
+
+   const result = await deleteGame(Session.id, Session.revision - 1);
+
+   assert.equal(result, false);
+   assert.ok(readRecord(Session.id));
+   assert.equal(listGames().length, 1);
+});
+
 test("deletion tombstones prevent resurrection", async () => {
    const snapshot = started();
    await saveGameState();
@@ -308,14 +396,45 @@ test("deletion tombstones prevent resurrection", async () => {
    assert.equal((await saveSnapshot(snapshot, expected)).conflict, true);
    assert.equal(listGames().length, 0);
 });
-test("logical clearing rejects stale tabs and preserves unrelated data", async () => {
-   const snapshot = started();
-   await saveGameState();
-   const expected = { ...Session };
+test("clearing settings removes only application settings", async () => {
+   const settings = {
+      ...defaultSettings(),
+      maxCardsPossible : 3,
+      dealerLast : true
+   };
+
+   assert.equal(await saveSettings(settings), true);
    window.localStorage.setItem("unrelated", "keep");
-   assert.equal(await clearAppStorage(), true);
+
+   assert.ok(window.localStorage.getItem(STORAGE_KEYS.settings));
+   assert.equal(window.localStorage.getItem("maxCardsPossible"), null);
+
+   started();
+
+   assert.equal(
+      await saveGameState(),
+      true,
+      "The fixture game must save successfully before clearing settings"
+   );
+
+   const gameId = Session.id;
+   const before = readRecord(gameId);
+
+   assert.ok(before, "The fixture game must exist before clearing settings");
+   assert.equal(before.state.maxCardsThisGame, 3);
+   assert.equal(before.state.maxRounds, 7);
+
+   assert.equal(await clearSettingsStorage(), true);
+
+   assert.equal(window.localStorage.getItem(STORAGE_KEYS.settings), null);
+   assert.equal(window.localStorage.getItem("maxCardsPossible"), null);
+   assert.equal(window.localStorage.getItem("dealerLast"), null);
    assert.equal(window.localStorage.getItem("unrelated"), "keep");
-   assert.equal((await saveSnapshot(snapshot, expected)).conflict, true);
+
+   const after = readRecord(gameId);
+
+   assert.ok(after, "Clearing settings must preserve the saved game");
+   assert.deepEqual(after, before);
 });
 test("legacy migration keeps the source until the destination write succeeds", async () => {
    const snapshot = started();

@@ -33,13 +33,19 @@ function warn(key, error) {
    report(key);
 }
 
+function storage() {
+   return window.localStorage;
+}
+
 /**
  * Read a raw value from local storage.
  *
  * @param {string} key
  * @returns {string|null}
  */
-function raw(key) { return window.localStorage.getItem(key); }
+function raw(key) {
+   return storage().getItem(key);
+}
 
 /**
  * Serialize and store a value in local storage.
@@ -48,7 +54,9 @@ function raw(key) { return window.localStorage.getItem(key); }
  * @param {*} value
  * @returns {void}
  */
-function put(key, value) { window.localStorage.setItem(key, JSON.stringify(value)); }
+function put(key, value) {
+   storage().setItem(key, JSON.stringify(value));
+}
 
 /**
  * Return the current storage generation.
@@ -154,7 +162,7 @@ export async function saveSettings(candidate = preferences) {
       await withWriteLock(() => {
          put(STORAGE_KEYS.settings, { version : SCHEMA_VERSION, values : candidate });
          for (const key of Object.keys(SETTING_DEFINITIONS)) {
-            window.localStorage.removeItem(key);
+            storage().removeItem(key);
          }
       });
       Object.assign(preferences, candidate);
@@ -422,6 +430,12 @@ export async function saveSnapshot(snapshot, expected, status = "active") {
  * @returns {Promise<boolean>}
  */
 export async function saveGameState() {
+   // Een namenformulier is nog geen spel. Bewaar pas zodra de eerste ronde
+   // met voldoende spelers is gestart.
+   if (GameState.phase === "newGame") {
+      Session.dirty = false;
+      return true;
+   }
    Session.dirty = true;
    if (Session.conflict) {
       report("storage.conflict");
@@ -455,15 +469,15 @@ export async function saveGameState() {
 export function listGames() {
    const result = [];
    try {
-      const storage = window.localStorage;
-      for (let i = 0; i < storage.length; i++) {
-         const key = storage.key(i);
+      const local = storage();
+      for (let i = 0; i < local.length; i++) {
+         const key = local.key(i);
          if (! key?.startsWith(STORAGE_KEYS.prefix)) {
             continue;
          }
          try {
             const record = readRecord(key.slice(STORAGE_KEYS.prefix.length));
-            if (record && ! record.deleted) {
+            if (record && ! record.deleted && record.state.phase !== "newGame") {
                result.push(record);
             }
          } catch (error) { warn("storage.invalid", error); }
@@ -540,7 +554,7 @@ export async function migrateLegacyGame() {
                updatedAt : state.createdAt, completedAt : completed ? state.createdAt : null, legacySource : text, state
             });
          }
-         window.localStorage.removeItem(STORAGE_KEYS.game); // Only after destination was written.
+         storage().removeItem(STORAGE_KEYS.game); // Only after destination was written.
          if (snapshot.version === 1) {
             report("storage.legacyRules");
          }
@@ -553,24 +567,19 @@ export async function migrateLegacyGame() {
 }
 
 /**
- * Logically clear application-owned storage while preserving unrelated data.
+ * Clear only the saved application settings.
+ *
+ * Saved games and the current game session are preserved.
  *
  * @returns {Promise<boolean>}
  */
-export async function clearAppStorage() {
+export async function clearSettingsStorage() {
    try {
       await withWriteLock(() => {
-         // Logical clear first. Stale tabs retain the old generation and cannot resurrect records.
-         window.localStorage.setItem(STORAGE_KEYS.generation, newId());
-         const storage = window.localStorage, keys = [];
-         for (let i = 0; i < storage.length; i++) {
-            keys.push(storage.key(i));
-         }
-         for (const key of keys) {
-            if (key?.startsWith(STORAGE_KEYS.prefix) || [STORAGE_KEYS.game, STORAGE_KEYS.settings,
-               ...Object.keys(SETTING_DEFINITIONS)].includes(key)) {
-               storage.removeItem(key);
-            }
+         const local = storage();
+         local.removeItem(STORAGE_KEYS.settings);
+         for (const key of Object.keys(SETTING_DEFINITIONS)) {
+            local.removeItem(key);
          }
       });
       return true;

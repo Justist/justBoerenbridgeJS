@@ -10,7 +10,7 @@ export function renderLibrary() {
       const index = records.findIndex(record => record.id === Session.id);
       const unsaved = {
          id : Session.id, revision : Session.revision, status : Session.status, state : GameState,
-         updatedAt : new Date().toISOString(), unsaved : true
+         createdAt : GameState.createdAt, updatedAt : new Date().toISOString(), unsaved : true
       };
       if (index >= 0) {
          records[index] = unsaved;
@@ -26,16 +26,24 @@ export function renderLibrary() {
          round : Math.min(state.currentRound, state.maxRounds), maximum : state.maxRounds,
          phase : t(`library.phase.${ state.phase }`)
       });
+      const locale = t("meta.language");
+      const dates = active
+         ? [
+            t("library.created", { date : new Date(record.createdAt).toLocaleString(locale) }),
+            t("library.lastPlayed", { date : new Date(record.updatedAt).toLocaleString(locale) })
+         ]
+         : [t("library.completed", {
+            date : new Date(record.completedAt || record.updatedAt).toLocaleString(locale)
+         })];
       const card = createNode("article", { className : "card game-entry", attrs : { "data-game-id" : record.id } }, [
          createNode("h4", { text : state.players.filter(Boolean).join(", ") || t("library.unnamed") }),
-         createNode("p", {
-            text : t("library.description",
-               { date : new Date(record.updatedAt).toLocaleString(t("meta.language")), description })
-         }),
+         createNode("p", { text : description }),
+         ...dates.map(date => createNode("p", { text : date })),
          ...(record.unsaved ? [createNode("p", { text : t("storage.unsaved") })] : []),
-         ...(! active && state.phase !== "newGame" ? [createNode("p", {
-            text : state.players.map((name, i) => t("library.score", { name, score : totalScores(state)[i] })).join(
-               "; ")
+         ...(state.phase !== "newGame" ? [createNode("p", {
+            text : state.players.map((name, i) => t("library.score", {
+               name, score : totalScores(state)[i]
+            })).join("; ")
          })] : []),
          buttonGroup(undefined,
             [button(active ? "library.resume" : "library.view", "resume", undefined, { "data-id" : record.id }),

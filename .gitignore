@@ -247,3 +247,7 @@ lerna-debug.log
 Thumbs.db
 /playwright-report/index.html
 /test-results/.last-run.json
+
+# Playwright
+playwright-report/
+test-results/

@@ -1,68 +1,207 @@
 import { expect } from "@playwright/test";
 
-export async function fresh(page) {
-   await page.goto("/");
-   await expect(page.locator("#overviewScreen")).toBeVisible();
-   await page.evaluate(() => localStorage.clear());
-   await page.reload();
-   await expect(page.locator("#overviewScreen")).toBeVisible();
+/**
+ * @param {import("@playwright/test").Locator} locator
+ * @param {boolean} keyboard
+ */
+async function selectControl(locator, keyboard = false) {
+   if (! keyboard) {
+      await locator.click();
+      return;
+   }
+
+   // press() does not perform click's actionability checks.
+   await expect(locator).toBeVisible();
+   await expect(locator).toBeEnabled();
+   await locator.press("Space");
 }
 
-export async function click(page, name) { await page.getByRole("button", { name, exact : true }).click(); }
+/**
+ * Waits until the application is ready for interaction.
+ * Confirms that the overview is visible and that loading or startup errors are hidden.
+ * @param {import("@playwright/test").Page} page The page containing the application.
+ * @returns {Promise<void>} Resolves when the application is ready.
+ */
+export async function waitForApp(page) {
+   await expect(page.locator("#overviewScreen")).toBeVisible();
+   await expect(page.locator("#loading")).toBeHidden();
+   await expect(page.locator("#startupError")).toBeHidden();
+}
+
+export async function fresh(page) {
+   // Playwright's built-in page fixture already has a fresh browser context.
+   // Do not clear storage on reload or change production browser capabilities here.
+   await page.goto("./", { waitUntil : "domcontentloaded" });
+   await waitForApp(page);
+}
+
+export async function clickButton(page, id) {
+   await page.locator(`[id="${ id }"]`).click();
+}
+
+export async function clickAction(page, action, scope = page.locator("body")) {
+   // Ambiguity is a test error, not a reason to silently click an arbitrary first match.
+   await scope.locator(`[data-action="${ action }"]`).click();
+}
+
+// Dialogs are handled WHILE the action is running. Assertions happen after handling
+// so a failing assertion cannot leave a modal open and obscure the real failure.
+export async function withDialog(page, action, { type = "confirm", accept = true, message } = {}) {
+   let handling;
+   const handler = dialog => { handling = accept ? dialog.accept() : dialog.dismiss(); };
+   page.once("dialog", handler);
+   const appeared = page.waitForEvent("dialog");
+   try {
+      const [dialog] = await Promise.all([appeared, action()]);
+      await handling;
+      expect(dialog.type()).toBe(type);
+      if (message !== undefined) {
+         expect(dialog.message()).toContain(message);
+      }
+      return { type : dialog.type(), message : dialog.message() };
+   } finally { page.off("dialog", handler); }
+}
 
 export async function start(page, names = ["Alice", "Bob"], dealer = 0) {
-   await click(page, "Nieuw spel");
+   await clickButton(page, "newGameButton");
+   await expect(page.locator("#newGameScreen")).toBeVisible();
    for (let i = 0; i < names.length; i++) {
       await page.locator(`#nameChoice-${ i }`).fill(names[i]);
    }
    await page.locator(`#radioDealer-${ dealer }`).check();
-   await click(page, "Start 1e ronde");
+   await clickButton(page, "startGameButton");
    await expect(page.locator("#bidScreen")).toBeVisible();
+   await expect(page.locator("#bidInputTable tbody tr")).toHaveCount(names.length);
 }
 
-export async function chooseTrump(page, spades = false) {
+export async function chooseTrump(
+   page,
+   spades = false,
+   keyboard = false
+) {
    if (await page.locator("#spadeRadioButtonsP").isVisible()) {
-      await page.locator(
-         spades ? "#spadeRadioButton" : "#otherTrumpRadioButton").check();
+      const radio = page.locator(
+         spades ? "#spadeRadioButton" : "#otherTrumpRadioButton"
+      );
+
+      if (keyboard) {
+         await selectControl(radio, true);
+      } else {
+         await radio.check();
+      }
+
+      await expect(radio).toBeChecked();
    }
 }
 
-export async function bid(page, spades = false) {
-   await chooseTrump(page, spades);
-   await page.locator("#bidnumber00").click();
-   await page.locator("#bidnumber10").click();
-   await click(page, "Naar Halen");
+export async function bid(
+   page,
+   spades = false,
+   keyboard = false
+) {
+   await expect(page.locator("#bidScreen")).toBeVisible();
+   await chooseTrump(page, spades, keyboard);
+
+   for (const player of [0, 1]) {
+      const selection = page.locator(
+         `#bidInputTable button[data-player="${ player }"][data-value="0"]`
+      );
+
+      await selectControl(selection, keyboard);
+      await expect(selection).toHaveAttribute("aria-pressed", "true");
+   }
+
+   // Navigation remains a real pointer interaction on EVERY round.
+   await clickButton(page, "bidScreenToTakeButton");
    await expect(page.locator("#takeScreen")).toBeVisible();
 }
 
-export async function completeRound(page, cards, last = false, spades = false) {
-   await bid(page, spades);
-   await page.locator(`#takenumber0${ cards }`).click();
-   await page.locator("#takenumber10").click();
-   await click(page, last ? "Naar Score" : "Naar Bieden");
-   await expect(page.locator(last ? "#scoreboardScreen" : "#bidScreen")).toBeVisible();
+export async function completeRound(
+   page,
+   cards,
+   last = false,
+   spades = false,
+   { keyboard = false } = {}
+) {
+   await bid(page, spades, keyboard);
+
+   const maxCards = await page
+      .locator("#takeInputTable button[data-player=\"0\"]")
+      .evaluateAll(buttons =>
+         Math.max(
+            -1,
+            ...buttons.map(button => Number(button.dataset.value))
+         )
+      );
+
+   if (! Number.isInteger(cards) || cards < 0 || cards > maxCards) {
+      throw new Error(
+         `Invalid take count ${ cards }; maximum is ${ maxCards }`
+      );
+   }
+
+   for (const [player, value] of [[0, cards], [1, 0]]) {
+      const selection = page.locator(
+         `#takeInputTable button[data-player="${ player }"][data-value="${ value }"]`
+      );
+
+      await selectControl(selection, keyboard);
+      await expect(selection).toHaveAttribute("aria-pressed", "true");
+   }
+
+   // Keep pointer coverage for the round-completion button too.
+   await clickButton(
+      page,
+      last ? "takeScreenToScoreButton" : "takeScreenToBidsButton"
+   );
+
+   await expect(
+      page.locator(last ? "#scoreboardScreen" : "#bidScreen")
+   ).toBeVisible();
 }
 
-/**
- * Read the current game state from the browser.
- *
- * @param {import("@playwright/test").Page} page
- * @returns {Promise<Object>}
- */
+// Use only for deliberate state/persistence integration assertions. No app test hook.
 export async function state(page) {
    return page.evaluate(async () => JSON.parse(JSON.stringify(
-      (await import("/assets/js/core-state.js")).GameState
+      (await import(new URL("assets/js/core-state.js", document.baseURI).href)).GameState
    )));
 }
 
 export async function overview(page) {
-   await click(page, "Overzicht");
+   const visible = page.locator("#app > section:not(.hidden)");
+   await expect(visible).toHaveCount(1);
+   const id = await visible.getAttribute("id");
+   await visible.getByRole("button", { name : "Overzicht", exact : true }).click();
    await expect(page.locator("#overviewScreen")).toBeVisible();
+   await expect(page.locator(`[id="${ id }"]`)).toBeHidden();
 }
 
-export async function resume(page) { await page.locator("#currentGames [data-action=\"resume\"]").first().click(); }
+export async function resume(page, players) {
+   await expect(page.locator("#overviewScreen")).toBeVisible();
+   let card = page.locator("#currentGames article");
+   if (players) {
+      card = card.filter({ has : page.getByRole("heading", { name : players, exact : true }) });
+   }
+   await expect(card).toHaveCount(1);
+   await card.getByRole("button", { name : "Hervatten", exact : true }).click();
+   await expect(page.locator("#app > section:not(.hidden)")).toHaveCount(1);
+   await expect(page.locator("#overviewScreen")).toBeHidden();
+}
 
 export async function saveSettings(page) {
-   await click(page, "Opslaan en terug naar overzicht");
+   await clickButton(page, "saveSettingsButton");
    await expect(page.locator("#overviewScreen")).toBeVisible();
+   await expect(page.locator("#settingsScreen")).toBeHidden();
+}
+
+export async function closePage(page, options = {}) {
+   const unloadDialog = page.waitForEvent("dialog", {
+      predicate : dialog => dialog.type() === "beforeunload"
+   }).then(
+      dialog => dialog.dismiss(),
+      () => undefined
+   );
+
+   await page.close(options);
+   await unloadDialog;
 }

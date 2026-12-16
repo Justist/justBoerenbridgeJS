@@ -21,12 +21,13 @@ actions.toTakes: "Naar Halen"
 actions.toScores: "Naar Score"
 actions.toOverview: "Terug naar overzicht"
 actions.saveSettings: "Opslaan en terug naar overzicht"
-actions.clear: "Verwijder opgeslagen gegevens"
+actions.clear: "Zet instellingen terug naar standaard"
 
 overview.title: "Welkom bij Boerenbridge!"
 
 settings.title: "Instellingen"
 settings.heading: "Instelling:"
+settings.reset: "De instellingen zijn teruggezet"
 
 rules.title: "Spelregels & telling"
 
