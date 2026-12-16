@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
-import { clickButton, fresh, overview, resume, start, withDialog } from "./helpers.js";
+import { clickButton, fresh, openSettings, overview, resume, selectNumber, start, withDialog } from "./helpers.js";
+import { withGameWriteFailure } from "./support/storage-faults.js";
 
 // Test the harness against synchronous browser dialogs. No app timers are involved.
 for (const accept of [false, true]) {
@@ -46,7 +47,7 @@ test("resetting settings preserves a saved game", async ({ page }) => {
    await start(page);
    await overview(page);
    const id = await page.locator("#currentGames article").getAttribute("data-game-id");
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
    await withDialog(page, () => clickButton(page, "clearSettingsButton"));
    await expect(page.locator("#notification")).toContainText("teruggezet");
    await overview(page);
@@ -104,28 +105,19 @@ test("simultaneous same-revision writes have exactly one winner", async ({ page,
 test("a persistence failure never disappears merely because a view is redrawn", async ({ page }) => {
    await fresh(page);
    await start(page);
-   await page.evaluate(() => {
-      window.__originalSetItem = Storage.prototype.setItem;
-      Storage.prototype.setItem = function(key, value) {
-         if (key.startsWith("justBoerenbridge.game.")) {
-            throw new DOMException("quota", "QuotaExceededError");
-         }
-         return window.__originalSetItem.call(this, key, value);
-      };
-   });
-   await page.locator("#bidnumber00").click();
-   await expect(page.locator("#saveStatus")).toBeVisible();
-   // Preserve the branch's current confirmation policy; do not change app behaviour
-   // merely to make navigation easier for this test.
-   await withDialog(page, () => clickButton(page, "bidScreenOverviewButton"));
-   await expect(page.locator("#overviewScreen")).toBeVisible();
-   await expect(page.locator("#saveStatus")).toBeVisible();
-   await expect(page.locator("#currentGames article")).toContainText("Gemaakt:");
-   await expect(page.locator("#currentGames article")).not.toContainText("Invalid Date");
-   await resume(page);
-   await expect(page.locator("#bidnumber00")).toHaveAttribute("aria-pressed", "true");
-   await page.evaluate(() => {
-      Storage.prototype.setItem = window.__originalSetItem;
+   await withGameWriteFailure(page, async restoreWrites => {
+      await selectNumber(page, "bid", 0, 0);
+      await expect(page.locator("#saveStatus")).toBeVisible();
+      // Preserve the branch's current confirmation policy; do not change app behaviour
+      // merely to make navigation easier for this test.
+      await withDialog(page, () => clickButton(page, "bidScreenOverviewButton"));
+      await expect(page.locator("#overviewScreen")).toBeVisible();
+      await expect(page.locator("#saveStatus")).toBeVisible();
+      await expect(page.locator("#currentGames article")).toContainText("Gemaakt:");
+      await expect(page.locator("#currentGames article")).not.toContainText("Invalid Date");
+      await resume(page);
+      await expect(page.locator("#bidnumber00")).toHaveAttribute("aria-pressed", "true");
+      await restoreWrites();
    });
 });
 
@@ -139,7 +131,7 @@ test("missing supplemental translations also give accessible recovery", async ({
 
 test("settings reset retains its danger colour after a button-ID rename", async ({ page }) => {
    await fresh(page);
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
    const colors = await page.locator("#clearSettingsButton").evaluate(button => {
       const sample = document.createElement("span");
       sample.style.backgroundColor = "var(--color-error)";

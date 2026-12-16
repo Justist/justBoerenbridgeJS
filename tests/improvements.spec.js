@@ -1,7 +1,9 @@
 import { expect, test } from "./fixtures.js";
 import {
-   bid, clickButton, completeRound, fresh, overview, resume, saveSettings, start, state, withDialog
+   bid, clickButton, completeRound, fillSettings, fresh, openSettings, overview, resume, saveSettings, selectNumber,
+   start, state, withDialog
 } from "./helpers.js";
+import { withGameWriteFailure } from "./support/storage-faults.js";
 
 test.beforeEach(async ({ page }) => fresh(page));
 test("next-round snapshots never contain previous selections", async ({ page }) => {
@@ -22,8 +24,7 @@ test("new take phases do not restore previous takes", async ({ page }) => {
 });
 test("restore has no storage-write side effects", async ({ page }) => {
    await start(page);
-   await page.locator("#bidnumber00").click();
-   await expect(page.locator("#bidnumber00")).toHaveAttribute("aria-pressed", "true");
+   await selectNumber(page, "bid", 0, 0);
    await page.addInitScript(() => {
       window.__writes = 0;
       const original = Storage.prototype.setItem;
@@ -38,12 +39,11 @@ test("restore has no storage-write side effects", async ({ page }) => {
    expect(await page.evaluate(() => window.__writes)).toBe(0);
 });
 test("invalid settings are atomic", async ({ page }) => {
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
 
    const before = await page.evaluate(() => localStorage.getItem("justBoerenbridge.settings"));
 
-   await page.locator("#rwtradioId1").check();
-   await page.locator("#maxpnumberId").fill("0");
+   await fillSettings(page, { roundWithoutTrump : false, maxPlayers : 0 });
 
    await withDialog(page, () => clickButton(page, "saveSettingsButton"), { type : "alert" });
 
@@ -62,11 +62,11 @@ test("invalid settings are atomic", async ({ page }) => {
    expect(result.stored).toBe(before);
 });
 test("canceling the settings reset preserves the changed setting", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 3 });
    await saveSettings(page);
 
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
 
    await withDialog(page, () => clickButton(page, "clearSettingsButton"), { accept : false });
 
@@ -87,8 +87,8 @@ test("canceling the settings reset preserves the changed setting", async ({ page
 test("clear resets changed settings without removing unrelated origin data", async ({ page }) => {
    await page.evaluate(() => localStorage.setItem("other-app", "keep"));
 
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 3 });
    await saveSettings(page);
 
    await expect(page.locator("#settingsScreen")).toBeHidden();
@@ -96,7 +96,7 @@ test("clear resets changed settings without removing unrelated origin data", asy
       document.baseURI).href)).preferences.maxCardsPossible))
       .toBe(3);
 
-   await clickButton(page, "settingsButton");
+   await openSettings(page);
 
    await withDialog(page, () => clickButton(page, "clearSettingsButton"));
 
@@ -120,12 +120,11 @@ test("clear resets changed settings without removing unrelated origin data", asy
 test("live UI changes and new-game-only rules survive resume", async ({ page }) => {
    await start(page);
    await completeRound(page, 1);
-   await page.locator("#bidnumber01").click();
+   await selectNumber(page, "bid", 0, 1);
    await page.locator("#spadeRadioButton").check();
    await overview(page);
-   await clickButton(page, "settingsButton");
-   await page.locator("#dlradioId2").check();
-   await page.locator("#maxcnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { dealerLast : true, maxCardsPossible : 3 });
    await saveSettings(page);
    await page.reload();
    await resume(page);
@@ -206,16 +205,16 @@ test("new game validation prevents invalid player setups", async ({ page }) => {
 });
 
 test("new-game settings are copied into the game but later changes do not alter it", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("3");
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 3 });
    await saveSettings(page);
 
    await start(page);
    expect((await state(page)).maxCardsThisGame).toBe(3);
 
    await overview(page);
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("5");
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 5 });
    await saveSettings(page);
 
    await page.reload();
@@ -254,9 +253,8 @@ test("multiple unfinished games coexist", async ({ page }) => {
    await expect(page.locator("#currentGames article")).toHaveCount(2);
 });
 test("middle round hides trump selection and never applies a spade bonus", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("1");
-   await page.locator("#rwtradioId2").check();
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 1, roundWithoutTrump : true });
    await saveSettings(page);
 
    await start(page);
@@ -277,7 +275,7 @@ test("middle round hides trump selection and never applies a spade bonus", async
 test("partial bids and trump survive scoreboard viewing", async ({ page }) => {
    await start(page);
    await completeRound(page, 1);
-   await page.locator("#bidnumber01").click();
+   await selectNumber(page, "bid", 0, 1);
    await page.locator("#spadeRadioButton").check();
    await clickButton(page, "bidScreenBackButton");
    await expect(page.locator("#scoreboardScreen")).toBeVisible();
@@ -313,8 +311,8 @@ test("going back from the first bidding round restores the setup", async ({ page
 
 test("trump choice must be explicit on applicable rounds", async ({ page }) => {
    await start(page);
-   await page.locator("#bidnumber00").click();
-   await page.locator("#bidnumber10").click();
+   await selectNumber(page, "bid", 0, 0);
+   await selectNumber(page, "bid", 1, 0);
    await expect(page.locator("#bidScreenButtonsTable")).toBeHidden();
    await page.locator("#otherTrumpRadioButton").check();
    await expect(page.locator("#bidScreenButtonsTable")).toBeVisible();
@@ -322,35 +320,25 @@ test("trump choice must be explicit on applicable rounds", async ({ page }) => {
 test("leaving a game with an unsaved change requires confirmation", async ({ page }) => {
    await start(page);
 
-   await page.evaluate(() => {
-      window.__originalSetItem = Storage.prototype.setItem;
-      Storage.prototype.setItem = function(key, value) {
-         if (key.startsWith("justBoerenbridge.game.")) {
-            throw new DOMException("quota", "QuotaExceededError");
-         }
-         return window.__originalSetItem.call(this, key, value);
-      };
+   await withGameWriteFailure(page, async restoreWrites => {
+      await selectNumber(page, "bid", 0, 0);
+      await expect(page.locator("#saveStatus")).toBeVisible();
+
+      const overviewButton = page.locator("#bidScreenOverviewButton");
+      await expect(overviewButton).toBeVisible();
+
+      await withDialog(page, () => overviewButton.click(), {
+         accept : false, message : "Niet-opgeslagen"
+      });
+
+      await expect(page.locator("#bidScreen")).toBeVisible();
+
+      await restoreWrites();
+
+      await withDialog(page, () => overviewButton.click());
+
+      await expect(page.locator("#overviewScreen")).toBeVisible();
    });
-
-   await page.locator("#bidnumber00").click();
-   await expect(page.locator("#saveStatus")).toBeVisible();
-
-   const overviewButton = page.locator("#bidScreenOverviewButton");
-   await expect(overviewButton).toBeVisible();
-
-   await withDialog(page, () => overviewButton.click(), {
-      accept : false, message : "Niet-opgeslagen"
-   });
-
-   await expect(page.locator("#bidScreen")).toBeVisible();
-
-   await page.evaluate(() => {
-      Storage.prototype.setItem = window.__originalSetItem;
-   });
-
-   await withDialog(page, () => overviewButton.click());
-
-   await expect(page.locator("#overviewScreen")).toBeVisible();
 });
 
 test("game resumes using the project-selected production coordinator", async ({ page }) => {
@@ -402,25 +390,17 @@ test("export and import create another independent game", async ({ page }) => {
 });
 
 test("quota failures remain visible until a successful retry", async ({ page }) => {
-   await page.evaluate(() => {
-      window.__originalSet = Storage.prototype.setItem;
-      Storage.prototype.setItem = function(key, value) {
-         if (key.startsWith("justBoerenbridge.game.")) {
-            throw new DOMException("quota", "QuotaExceededError");
-         }
-         return window.__originalSet.call(this, key, value);
-      };
+   await withGameWriteFailure(page, async restoreWrites => {
+      await start(page);
+      await expect(page.locator("#saveStatus")).toBeVisible();
+      await restoreWrites();
+      await page.locator("#retrySave").click();
+      await expect(page.locator("#saveStatus")).toBeHidden();
    });
-   await start(page);
-   await expect(page.locator("#saveStatus")).toBeVisible();
-   await page.evaluate(() => { Storage.prototype.setItem = window.__originalSet; });
-   await page.locator("#retrySave").click();
-   await expect(page.locator("#saveStatus")).toBeHidden();
 });
 test("completed history is read only and survives starting another game", async ({ page }) => {
-   await clickButton(page, "settingsButton");
-   await page.locator("#maxcnumberId").fill("1");
-   await page.locator("#rwtradioId2").check();
+   await openSettings(page);
+   await fillSettings(page, { maxCardsPossible : 1, roundWithoutTrump : true });
    await saveSettings(page);
 
    await start(page);

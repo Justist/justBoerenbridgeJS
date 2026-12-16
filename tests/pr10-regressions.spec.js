@@ -1,7 +1,9 @@
 import { expect, test } from "./fixtures.js";
 import {
-   clickButton, completeRound, fresh, overview, resume, saveSettings, start, state, withDialog
+   clickButton, completeRound, fillSettings, fresh, openSettings, overview, resume, saveSettings, selectNumber, start,
+   state, withDialog
 } from "./helpers.js";
+import { withGameWriteFailure } from "./support/storage-faults.js";
 
 // Read raw records so listGames() cannot hide an unintended write or deletion.
 async function records(page) {
@@ -40,7 +42,7 @@ test("Back from score to takes and bids does not overwrite the saved result", as
 test("canceling a backward rewind preserves the next round bids and trump", async ({ page }) => {
    await start(page);
    await completeRound(page, 1);
-   await page.locator("#bidnumber01").click();
+   await selectNumber(page, "bid", 0, 1);
    await page.locator("#spadeRadioButton").check();
    await clickButton(page, "bidScreenBackButton");
    await expect(page.locator("#scoreboardScreen")).toBeVisible();
@@ -62,8 +64,7 @@ test("confirmed rewind goes backward and saves only after an explicit edit", asy
    await start(page);
    await completeRound(page, 1);
    // Zero is an entered bid too, and must not bypass the confirmation.
-   await page.locator("#bidnumber00").click();
-   await expect(page.locator("#bidnumber00")).toHaveAttribute("aria-pressed", "true");
+   await selectNumber(page, "bid", 0, 0);
    await clickButton(page, "bidScreenBackButton");
    const saved = await records(page);
 
@@ -72,10 +73,8 @@ test("confirmed rewind goes backward and saves only after an explicit edit", asy
    expect((await state(page)).currentRound).toBe(1);
    expect(await records(page)).toEqual(saved);
 
-   await page.locator("#takenumber00").click();
-   await expect(page.locator("#takenumber00")).toHaveAttribute("aria-pressed", "true");
-   await page.locator("#takenumber11").click();
-   await expect(page.locator("#takenumber11")).toHaveAttribute("aria-pressed", "true");
+   await selectNumber(page, "take", 0, 0);
+   await selectNumber(page, "take", 1, 1);
    await clickButton(page, "takeScreenToScoreButton");
    await expect(page.locator("#scoreboardScreen")).toBeVisible();
    const edited = activeRecords(await records(page));
@@ -106,40 +105,26 @@ test("Back to setup removes the saved first round and restart uses a fresh id", 
 test("failed deletion on Back to setup preserves the current game", async ({ page }) => {
    await start(page);
    const saved = await records(page), before = await state(page);
-   await page.evaluate(() => {
-      const original = Storage.prototype.setItem;
-      Storage.prototype.setItem = function(key, value) {
-         if (key.startsWith("justBoerenbridge.game.")) {
-            throw new DOMException("quota", "QuotaExceededError");
-         }
-         return original.call(this, key, value);
-      };
+   await withGameWriteFailure(page, async () => {
+      await clickButton(page, "bidScreenBackButton");
+      await expect(page.locator("#notification")).toBeVisible();
+      await expect(page.locator("#bidScreen")).toBeVisible();
+      expect(await state(page)).toEqual(before);
+      expect(await records(page)).toEqual(saved);
    });
-   await clickButton(page, "bidScreenBackButton");
-   await expect(page.locator("#notification")).toBeVisible();
-   await expect(page.locator("#bidScreen")).toBeVisible();
-   expect(await state(page)).toEqual(before);
-   expect(await records(page)).toEqual(saved);
 });
 
 test("a save warning remains visible when navigating backward", async ({ page }) => {
    await start(page);
    await completeRound(page, 1);
-   await page.evaluate(() => {
-      const original = Storage.prototype.setItem;
-      Storage.prototype.setItem = function(key, value) {
-         if (key.startsWith("justBoerenbridge.game.")) {
-            throw new DOMException("quota", "QuotaExceededError");
-         }
-         return original.call(this, key, value);
-      };
+   await withGameWriteFailure(page, async () => {
+      await selectNumber(page, "bid", 0, 0);
+      await expect(page.locator("#saveStatus")).toBeVisible();
+      await clickButton(page, "bidScreenBackButton");
+      await withDialog(page, () => clickButton(page, "scoreboardScreenBackButton"));
+      await expect(page.locator("#takeScreen")).toBeVisible();
+      await expect(page.locator("#saveStatus")).toBeVisible();
    });
-   await page.locator("#bidnumber00").click();
-   await expect(page.locator("#saveStatus")).toBeVisible();
-   await clickButton(page, "bidScreenBackButton");
-   await withDialog(page, () => clickButton(page, "scoreboardScreenBackButton"));
-   await expect(page.locator("#takeScreen")).toBeVisible();
-   await expect(page.locator("#saveStatus")).toBeVisible();
 });
 
 test("an unfinished setup writes no hidden game record", async ({ page }) => {
@@ -181,8 +166,8 @@ test("malformed library locale fails startup without touching saved games", asyn
 for (const spades of [false, true]) {
    test(`bieden-halen-score progression completes a short game (${ spades ? "spades" : "normal" })`,
       async ({ page }) => {
-         await clickButton(page, "settingsButton");
-         await page.locator("#maxcnumberId").fill("1");
+         await openSettings(page);
+         await fillSettings(page, { maxCardsPossible : 1 });
          await saveSettings(page);
          await start(page);
          let alice = 0, bob = 0;

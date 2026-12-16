@@ -74,6 +74,15 @@ export async function start(page, names = ["Alice", "Bob"], dealer = 0) {
    await expect(page.locator("#bidInputTable tbody tr")).toHaveCount(names.length);
 }
 
+/** Select through the real UI and wait for the application's selected state. */
+export async function selectNumber(page, phase, player, value, { keyboard = false } = {}) {
+   const selection = page.locator(
+      `#${ phase }InputTable button[data-player="${ player }"][data-value="${ value }"]`
+   );
+   await selectControl(selection, keyboard);
+   await expect(selection).toHaveAttribute("aria-pressed", "true");
+}
+
 export async function chooseTrump(
    page,
    spades = false,
@@ -103,12 +112,7 @@ export async function bid(
    await chooseTrump(page, spades, keyboard);
 
    for (const player of [0, 1]) {
-      const selection = page.locator(
-         `#bidInputTable button[data-player="${ player }"][data-value="0"]`
-      );
-
-      await selectControl(selection, keyboard);
-      await expect(selection).toHaveAttribute("aria-pressed", "true");
+      await selectNumber(page, "bid", player, 0, { keyboard });
    }
 
    // Navigation remains a real pointer interaction on EVERY round.
@@ -141,12 +145,7 @@ export async function completeRound(
    }
 
    for (const [player, value] of [[0, cards], [1, 0]]) {
-      const selection = page.locator(
-         `#takeInputTable button[data-player="${ player }"][data-value="${ value }"]`
-      );
-
-      await selectControl(selection, keyboard);
-      await expect(selection).toHaveAttribute("aria-pressed", "true");
+      await selectNumber(page, "take", player, value, { keyboard });
    }
 
    // Keep pointer coverage for the round-completion button too.
@@ -186,6 +185,37 @@ export async function resume(page, players) {
    await card.getByRole("button", { name : "Hervatten", exact : true }).click();
    await expect(page.locator("#app > section:not(.hidden)")).toHaveCount(1);
    await expect(page.locator("#overviewScreen")).toBeHidden();
+}
+
+// These selectors are test-owned rather than imported from the implementation.
+const settingControls = Object.freeze({
+   roundWithoutTrump : { id : "rwt", type : "boolean" },
+   spadeDouble : { id : "sd", type : "boolean" },
+   dealerLast : { id : "dl", type : "boolean" },
+   minPlayers : { id : "minp", type : "number" },
+   maxPlayers : { id : "maxp", type : "number" },
+   maxCardsPossible : { id : "maxc", type : "number" }
+});
+
+export async function openSettings(page) {
+   await clickButton(page, "settingsButton");
+   await expect(page.locator("#settingsScreen")).toBeVisible();
+}
+
+/** Fill only: invalid-value tests must still choose how to submit the form. */
+export async function fillSettings(page, values) {
+   await expect(page.locator("#settingsScreen")).toBeVisible();
+   for (const [key, value] of Object.entries(values)) {
+      const definition = Object.hasOwn(settingControls, key) && settingControls[key];
+      if (! definition || typeof value !== definition.type) {
+         throw new Error(`Unknown setting or invalid test value: ${ key }`);
+      }
+      if (definition.type === "boolean") {
+         await page.locator(`#${ definition.id }radioId${ value ? 2 : 1 }`).check();
+      } else {
+         await page.locator(`#${ definition.id }numberId`).fill(String(value));
+      }
+   }
 }
 
 export async function saveSettings(page) {
