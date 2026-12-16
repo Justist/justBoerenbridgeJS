@@ -1,5 +1,27 @@
 import { expect } from "@playwright/test";
 
+/**
+ * @param {import("@playwright/test").Locator} locator
+ * @param {boolean} keyboard
+ */
+async function selectControl(locator, keyboard = false) {
+   if (! keyboard) {
+      await locator.click();
+      return;
+   }
+
+   // press() does not perform click's actionability checks.
+   await expect(locator).toBeVisible();
+   await expect(locator).toBeEnabled();
+   await locator.press("Space");
+}
+
+/**
+ * Waits until the application is ready for interaction.
+ * Confirms that the overview is visible and that loading or startup errors are hidden.
+ * @param {import("@playwright/test").Page} page The page containing the application.
+ * @returns {Promise<void>} Resolves when the application is ready.
+ */
 export async function waitForApp(page) {
    await expect(page.locator("#overviewScreen")).toBeVisible();
    await expect(page.locator("#loading")).toBeHidden();
@@ -52,45 +74,90 @@ export async function start(page, names = ["Alice", "Bob"], dealer = 0) {
    await expect(page.locator("#bidInputTable tbody tr")).toHaveCount(names.length);
 }
 
-export async function chooseTrump(page, spades = false) {
+export async function chooseTrump(
+   page,
+   spades = false,
+   keyboard = false
+) {
    if (await page.locator("#spadeRadioButtonsP").isVisible()) {
-      const radio = page.locator(spades ? "#spadeRadioButton" : "#otherTrumpRadioButton");
-      await radio.check();
+      const radio = page.locator(
+         spades ? "#spadeRadioButton" : "#otherTrumpRadioButton"
+      );
+
+      if (keyboard) {
+         await selectControl(radio, true);
+      } else {
+         await radio.check();
+      }
+
       await expect(radio).toBeChecked();
    }
 }
 
-export async function bid(page, spades = false) {
+export async function bid(
+   page,
+   spades = false,
+   keyboard = false
+) {
    await expect(page.locator("#bidScreen")).toBeVisible();
-   await chooseTrump(page, spades);
+   await chooseTrump(page, spades, keyboard);
+
    for (const player of [0, 1]) {
-      const selection = page.locator(`#bidInputTable button[data-player="${ player }"][data-value="0"]`);
-      await selection.click();
+      const selection = page.locator(
+         `#bidInputTable button[data-player="${ player }"][data-value="0"]`
+      );
+
+      await selectControl(selection, keyboard);
       await expect(selection).toHaveAttribute("aria-pressed", "true");
    }
+
+   // Navigation remains a real pointer interaction on EVERY round.
    await clickButton(page, "bidScreenToTakeButton");
    await expect(page.locator("#takeScreen")).toBeVisible();
 }
 
-export async function completeRound(page, cards, last = false, spades = false) {
-   await bid(page, spades);
-   const maxCards = await page.evaluate(() =>
-      document.querySelectorAll("#takeInputTable button[data-player='0']")
-         .length - 1
-   );
+export async function completeRound(
+   page,
+   cards,
+   last = false,
+   spades = false,
+   { keyboard = false } = {}
+) {
+   await bid(page, spades, keyboard);
 
-   if (cards < 0 || cards > maxCards) {
+   const maxCards = await page
+      .locator("#takeInputTable button[data-player=\"0\"]")
+      .evaluateAll(buttons =>
+         Math.max(
+            -1,
+            ...buttons.map(button => Number(button.dataset.value))
+         )
+      );
+
+   if (! Number.isInteger(cards) || cards < 0 || cards > maxCards) {
       throw new Error(
          `Invalid take count ${ cards }; maximum is ${ maxCards }`
       );
    }
+
    for (const [player, value] of [[0, cards], [1, 0]]) {
-      const selection = page.locator(`#takeInputTable button[data-player="${ player }"][data-value="${ value }"]`);
-      await selection.click();
+      const selection = page.locator(
+         `#takeInputTable button[data-player="${ player }"][data-value="${ value }"]`
+      );
+
+      await selectControl(selection, keyboard);
       await expect(selection).toHaveAttribute("aria-pressed", "true");
    }
-   await clickButton(page, last ? "takeScreenToScoreButton" : "takeScreenToBidsButton");
-   await expect(page.locator(last ? "#scoreboardScreen" : "#bidScreen")).toBeVisible();
+
+   // Keep pointer coverage for the round-completion button too.
+   await clickButton(
+      page,
+      last ? "takeScreenToScoreButton" : "takeScreenToBidsButton"
+   );
+
+   await expect(
+      page.locator(last ? "#scoreboardScreen" : "#bidScreen")
+   ).toBeVisible();
 }
 
 // Use only for deliberate state/persistence integration assertions. No app test hook.

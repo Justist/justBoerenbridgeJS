@@ -115,8 +115,11 @@ test("combined settings apply together", async ({ page }) => {
    await start(page, ["Alice", "Bob", "Carol"], 1);
    expect((await state(page)).maxRounds).toBe(9);
 });
+const pointerRounds = new Set([1, 10, 11, 12, 21]);
+
 for (const spades of [false, true]) {
-   test(`full game scoring ${ spades ? "with spade double" : "normally" }`,
+   test(
+      `full game scoring ${ spades ? "with spade double" : "normally" }`,
       async ({ page }) => {
          await start(page);
 
@@ -124,9 +127,27 @@ for (const spades of [false, true]) {
          let bob = 0;
 
          for (let round = 1; round <= 21; round++) {
-            const cards = round <= 10 ? round : 22 - round - (round === 11 ? 1 : 0);
+            const cards = round <= 10
+               ? round
+               : round === 11
+                  ? 10
+                  : 22 - round;
 
-            await completeRound(page, cards, round === 21, spades);
+            const keyboard = ! pointerRounds.has(round);
+
+            await test.step(
+               `Round ${ round }: ${ cards } cards; ` +
+               `${ keyboard ? "keyboard" : "pointer" } entry`,
+               async () => {
+                  await completeRound(
+                     page,
+                     cards,
+                     round === 21,
+                     spades,
+                     { keyboard }
+                  );
+               }
+            );
 
             const multiplier = spades && round !== 11 ? 2 : 1;
 
@@ -134,11 +155,16 @@ for (const spades of [false, true]) {
             bob += 10 * multiplier;
          }
 
-         const cells = await page.locator("#scoreDataTable tbody tr")
+         const cells = await page
+            .locator("#scoreDataTable tbody tr")
             .first()
             .locator("td")
             .allTextContents();
 
-         expect(cells.slice(-2)).toEqual([String(alice), String(bob)]);
-      });
+         expect(cells.slice(-2)).toEqual([
+            String(alice),
+            String(bob)
+         ]);
+      }
+   );
 }

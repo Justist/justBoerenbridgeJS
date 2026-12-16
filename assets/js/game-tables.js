@@ -62,7 +62,7 @@ export function renderPlayers() {
 /**
  * Render the settings form table.
  *
- * @returns {void}
+ * @returns {boolean|*|boolean,number}
  */
 function settingFormValue(key, definition) {
    return definition.type === "boolean"
